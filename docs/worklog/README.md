@@ -24,6 +24,7 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
+| 2026-11-28 | A8 | [Playwright set-up, T-09/T-10 browser tests (prep)](2026-11-28-A8-e2e-setup.md) | A |
 | 2026-11-29 | X | [Second §10 proposal (A5–A7 routes and bodies)](2026-11-29-X-api-contract-proposal-2.md) | A |
 | 2026-11-28 | A9 | [BO1–BO5 measurement script](2026-11-28-A9-bo-metrics.md) | A |
 | 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
