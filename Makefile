@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.yml
 UV      := uv run --project backend --frozen
 
-.PHONY: help secrets up down logs ps seed test lint verify verify-live sbom scan pins frontend-lint frontend-test
+.PHONY: help secrets up down logs ps seed test lint verify verify-live sbom scan affected pins frontend-lint frontend-test
 
 # Front end (A1). Runs only once `npm ci` has been run in frontend/, so members
 # without Node can still use `make lint` and `make test` for the Python side.
@@ -62,8 +62,15 @@ verify: ## Verification suite + evidence report (owner B)
 verify-live: ## Probabilistic tests against the real provider (costs money)
 	@echo "make verify-live: not implemented yet (owners: B, C)"; exit 1
 
-sbom: ## Merged CycloneDX SBOM + AI-BOM (task E8)
-	@echo "make sbom: not implemented yet (owner: E, task E8)"; exit 1
+sbom: ## Merged CycloneDX SBOM + AI-BOM -> build/sbom/rubrica.cdx.json (E8)
+	bash scripts/supply_chain.sh sbom
 
-scan: ## All scanners (task E8)
-	@echo "make scan: not implemented yet (owner: E, task E8)"; exit 1
+scan: ## gitleaks, Trivy + OSV over lockfiles, Trivy over images, model check (E8)
+	bash scripts/supply_chain.sh deps; s1=$$?; \
+	bash scripts/supply_chain.sh secrets; s2=$$?; \
+	bash scripts/supply_chain.sh images; s3=$$?; \
+	python3 scripts/check_models.py || python scripts/check_models.py; s4=$$?; \
+	exit $$((s1 | s2 | s3 | s4))
+
+affected: ## Advisory drill: make affected NAME=transformers SPEC="<5.3.0"
+	python3 scripts/am_i_affected.py "$(NAME)" "$(SPEC)" || python scripts/am_i_affected.py "$(NAME)" "$(SPEC)"

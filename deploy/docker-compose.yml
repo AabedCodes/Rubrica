@@ -227,7 +227,9 @@ services:
   # ------------------------------------------------------------ D1-D11 Database
   db:
     <<: *hardened
-    image: pgvector/pgvector@sha256:508c5290cda481d4f5f846446a26e9c1b804766828a394a5861de1b348a18b4c  # 0.8.1-pg18
+    build:                        # pinned pgvector 0.8.7-pg18 + Debian security updates (E12)
+      context: .
+      dockerfile: db.Dockerfile
     user: "999:999"               # postgres; started non-root so no chown/gosu needed
     networks: [internal]
     environment:
@@ -251,7 +253,7 @@ services:
   # ------------------------------------------------------------ E5 Mailpit
   mailpit:
     <<: *hardened
-    image: axllent/mailpit@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68  # v1.27
+    image: axllent/mailpit@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce  # v1.33.1
     user: "65534:65534"
     networks: [internal]            # UI reached from the host only through edge
     environment:
@@ -270,7 +272,7 @@ services:
   # internal network, so neither has a route out on any platform.
   edge:
     <<: *hardened
-    image: ubuntu/squid@sha256:c9f5212b147a766529c7b026e2bebed37b998d33d0066b658596af5eba7cc65c  # 6.10-24.10_beta
+    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
     user: "13:13"
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [ingress, internal]
@@ -296,7 +298,7 @@ services:
   # ------------------------------------------------------------ Egress proxies
   llm-proxy:
     <<: *hardened
-    image: ubuntu/squid@sha256:c9f5212b147a766529c7b026e2bebed37b998d33d0066b658596af5eba7cc65c  # 6.10-24.10_beta
+    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
     user: "13:13"                 # proxy
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [llm-egress, public]
@@ -324,7 +326,7 @@ services:
 
   web-proxy:
     <<: *hardened
-    image: ubuntu/squid@sha256:c9f5212b147a766529c7b026e2bebed37b998d33d0066b658596af5eba7cc65c  # 6.10-24.10_beta
+    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
     user: "13:13"
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [web-egress, public]

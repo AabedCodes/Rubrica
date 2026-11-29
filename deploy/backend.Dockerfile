@@ -9,7 +9,7 @@
 FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
 
 # ---------------------------------------------------------------- deps
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS deps
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS deps
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -33,8 +33,18 @@ RUN if [ -f package-lock.json ]; then \
     fi
 
 # ---------------------------------------------------------------- runtime
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS runtime
-RUN groupadd --system --gid 10001 rubrica \
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
+# E12: pip isn't needed at runtime (dependencies live in /opt/venv, installed
+# by uv in the deps stage). Removing it also removes the copies of setuptools,
+# urllib3 and msgpack it bundles, which Trivy flagged (High, fixes upstream).
+# Debian security updates on top of the pinned base (E12: the newest
+# python:3.13-slim build still lacked the libzstd1 fix); see deploy/db.Dockerfile
+# for the reproducibility trade-off.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
+ && apt-get clean && rm -rf /var/lib/apt/lists/* \
+ && python -m pip uninstall --yes pip \
+ && groupadd --system --gid 10001 rubrica \
  && useradd --system --uid 10001 --gid rubrica --no-create-home --shell /usr/sbin/nologin rubrica \
  && mkdir -p /data/parse-in /data/parse-out /data/uploads \
  && chown -R 10001:10001 /data

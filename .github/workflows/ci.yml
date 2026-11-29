@@ -113,3 +113,86 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose -f deploy/docker-compose.yml down --volumes
+
+  # ---------------------------------------------------------------- E8 gates
+  # Scanners run as digest-pinned images via scripts/supply_chain.sh (same as
+  # `make scan` / `make sbom`), gated by scripts/scan_gate.py against
+  # security/accepted-findings.toml (justification + expiry required).
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks over the full history (T-19, C16)
+        run: bash scripts/supply_chain.sh secrets
+
+  deps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy + OSV-Scanner over the lockfiles (C14)
+        run: bash scripts/supply_chain.sh deps
+      - name: Upload scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-scans
+          path: build/scan/
+          if-no-files-found: warn
+
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Only safetensors, pinned revision and hashes (C15, T-30)
+        run: python3 scripts/check_models.py
+
+  admission:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: New direct dependencies have admission output in the PR (C14, T-16)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 scripts/check_admission.py
+
+  images-sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create throwaway secrets (needed to resolve the Compose file)
+        run: python3 scripts/make_secrets.py
+      - name: Build every image and scan it (High/Critical with a fix fail)
+        run: bash scripts/supply_chain.sh images
+      - name: SBOM (lockfiles + images) merged with the AI-BOM (R11)
+        if: always()
+        run: bash scripts/supply_chain.sh sbom
+      - name: Upload SBOM and image scans
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: |
+            build/sbom/
+            build/scan/
+          if-no-files-found: warn

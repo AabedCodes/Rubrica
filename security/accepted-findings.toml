@@ -49,3 +49,27 @@ package = "transformers"
 justification = "Path traversal when loading model files; we load a fixed local directory whose file list and hashes come from aibom/models.lock. Appendix C: Low."
 expires = 2026-12-09
 owner = "E (D to evaluate transformers 5.x)"
+
+# Found by OSV-Scanner (29 Nov) under IDs Trivy didn't report. Same reasoning:
+# the vulnerable code paths are model formats and tools Rubrica never uses.
+
+[[finding]]
+id = "PYSEC-2026-139"
+package = "torch"
+justification = "CVE-2026-4538: pt2 (torch.export) loading handler. We never load .pt2 files; only verified .safetensors via transformers (backend/retrieval/embedding.py). No upstream fix. Appendix C: Low."
+expires = 2026-12-09
+owner = "E (D to re-check torch at upgrade)"
+
+[[finding]]
+id = "PYSEC-2025-217"
+package = "transformers"
+justification = "CVE-2025-14929: X-CLIP checkpoint conversion script deserialises untrusted data. We never run conversion scripts or load X-CLIP. Appendix C: Low."
+expires = 2026-12-09
+owner = "E (D to evaluate transformers 5.x)"
+
+[[finding]]
+id = "PYSEC-2026-2288"
+package = "transformers"
+justification = "CVE-2026-1839: Trainer._load_rng_state loads untrusted checkpoints. We do inference only; no Trainer, no checkpoints. Fixed in 5.0.0 (D's upgrade decision). Appendix C: Low."
+expires = 2026-12-09
+owner = "E (D to evaluate transformers 5.x)"
