@@ -1,4 +1,5 @@
-import { countInvisible, markInvisible } from "../invisible";
+import { countBlankRuns, countInvisible, markForReview } from "../invisible";
+import { SegmentView } from "./MarkedText";
 
 /**
  * Exactly the text the AI grader read (A5, C36). Monospace, whitespace kept,
@@ -8,6 +9,7 @@ import { countInvisible, markInvisible } from "../invisible";
  */
 export function ExtractedTextView({ text }: { text: string }) {
   const hidden = countInvisible(text);
+  const blankRuns = countBlankRuns(text);
   return (
     <section aria-label="Text the grader read" className="extracted">
       <p className="note">
@@ -18,17 +20,18 @@ export function ExtractedTextView({ text }: { text: string }) {
             {hidden} invisible character{hidden === 1 ? " is" : "s are"} marked like ⟦U+200B⟧.
           </strong>
         )}
+        {blankRuns > 0 && (
+          <strong>
+            {" "}
+            {blankRuns} long run{blankRuns === 1 ? "" : "s"} of blank lines {blankRuns === 1 ? "is" : "are"} collapsed: read past
+            the ⟦… blank lines⟧ marker{blankRuns === 1 ? "" : "s"}.
+          </strong>
+        )}
       </p>
       <pre className="extracted-text">
-        {markInvisible(text).map((seg, i) =>
-          seg.kind === "text" ? (
-            seg.text
-          ) : (
-            <mark key={i} className="invisible-mark" title={seg.name} aria-label={`${seg.name} (${seg.code})`}>
-              ⟦{seg.code}⟧
-            </mark>
-          ),
-        )}
+        {markForReview(text).map((seg, i) => (
+          <SegmentView key={i} seg={seg} />
+        ))}
       </pre>
     </section>
   );

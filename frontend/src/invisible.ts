@@ -43,7 +43,19 @@ const NAMES: Record<number, string> = {
   0xfeff: "zero-width no-break space (BOM)",
 };
 
-export type Segment = { kind: "text"; text: string } | { kind: "mark"; code: string; name: string };
+export type Segment =
+  | { kind: "text"; text: string }
+  | { kind: "mark"; code: string; name: string }
+  | { kind: "blank"; lines: number };
+
+/**
+ * Runs of this many blank lines or more are collapsed into one visible marker
+ * (E's #17 review): otherwise hidden text can sit hundreds of lines below where
+ * the instructor stops scrolling. Lines holding only spaces or tabs count as
+ * blank; a line with an invisible character is not blank, so it stays and is marked.
+ */
+export const BLANK_RUN_MIN = 4;
+const BLANK_RUN = new RegExp(`\\n(?:[ \\t]*\\n){${BLANK_RUN_MIN},}`, "g");
 
 export function codePointLabel(cp: number): string {
   return `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`;
@@ -75,4 +87,26 @@ export function markInvisible(text: string): Segment[] {
 
 export function countInvisible(text: string): number {
   return [...text.matchAll(INVISIBLE)].length;
+}
+
+/**
+ * For the review screens: long runs of blank lines collapsed into one
+ * `blank` segment, and every invisible character marked (see markInvisible).
+ */
+export function markForReview(text: string): Segment[] {
+  const out: Segment[] = [];
+  let last = 0;
+  for (const match of text.matchAll(BLANK_RUN)) {
+    out.push(...markInvisible(text.slice(last, match.index)));
+    // The match is "\n" + N blank lines + their own "\n" each: N = newlines - 1.
+    const lines = (match[0].match(/\n/g)?.length ?? 1) - 1;
+    out.push({ kind: "text", text: "\n" }, { kind: "blank", lines }, { kind: "text", text: "\n" });
+    last = match.index + match[0].length;
+  }
+  out.push(...markInvisible(text.slice(last)));
+  return out.filter((seg) => seg.kind !== "text" || seg.text !== "");
+}
+
+export function countBlankRuns(text: string): number {
+  return [...text.matchAll(BLANK_RUN)].length;
 }
