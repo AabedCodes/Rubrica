@@ -1,0 +1,39 @@
+{
+  "tool": "trivy 0.76.2 (ghcr.io/aquasecurity/trivy@sha256:8f6bb947...)",
+  "target": "backend/uv.lock",
+  "scanned": "2026-11-29T21:58:55",
+  "high_or_critical": [
+    {
+      "VulnerabilityID": "CVE-2026-4372",
+      "PkgName": "transformers",
+      "InstalledVersion": "4.57.6",
+      "FixedVersion": "5.3.0",
+      "Severity": "HIGH",
+      "Title": "HuggingFace transformers vulnerable to remote code execution"
+    },
+    {
+      "VulnerabilityID": "CVE-2026-5241",
+      "PkgName": "transformers",
+      "InstalledVersion": "4.57.6",
+      "FixedVersion": "5.5.0",
+      "Severity": "HIGH",
+      "Title": "python-transformers: python-transformers: Arbitrary code execution due to overridden trust_remote_code setting"
+    },
+    {
+      "VulnerabilityID": "CVE-2026-80047",
+      "PkgName": "transformers",
+      "InstalledVersion": "4.57.6",
+      "FixedVersion": null,
+      "Severity": "HIGH",
+      "Title": "transformers: Hugging Face Transformers: Unauthorized file write via GenerativePreTrainedModel.load_custom_generate()"
+    },
+    {
+      "VulnerabilityID": "CVE-2026-9856",
+      "PkgName": "transformers",
+      "InstalledVersion": "4.57.6",
+      "FixedVersion": "5.10.0",
+      "Severity": "HIGH",
+      "Title": "transformers: Hugging Face Transformers: Arbitrary file write via path traversal"
+    }
+  ]
+}
