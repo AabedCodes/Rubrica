@@ -24,6 +24,7 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
+| 2026-11-30 | E16 | [Advisory drill practice run](../advisory-drill/practice-2026-11-30.md) (q1 in 0.24 s) | E |
 | 2026-11-29 | E8 | [SBOM, AI-BOM, scanning gates, image fixes](2026-11-29-E8-sbom-and-gates.md) | E |
 | 2026-11-29 | E12 | [First real finding fixed (mistune), transformers accepted](2026-11-29-E12-mistune-fix.md) | E |
 | 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
