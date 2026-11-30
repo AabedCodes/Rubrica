@@ -24,6 +24,9 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
+| 2026-12-01 | D1 | [Platform grants and audit chain](2026-12-01-D1-platform-grants-and-audit.md) | D |
+| 2026-12-01 | D6 | [Draft assignments and material uploads](2026-12-01-D6-assignment-and-material-operations.md) | D |
+| 2026-12-01 | D3 | [Re-authenticated publication](2026-12-01-D3-publication-reauth.md) | D |
 | 2026-11-28 | A8 | [Playwright set-up, T-09/T-10 browser tests (prep)](2026-11-28-A8-e2e-setup.md) | A |
 | 2026-11-29 | X | [Second §10 proposal (A5–A7 routes and bodies)](2026-11-29-X-api-contract-proposal-2.md) | A |
 | 2026-11-28 | A9 | [BO1–BO5 measurement script](2026-11-28-A9-bo-metrics.md) | A |
