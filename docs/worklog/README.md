@@ -24,7 +24,11 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
+| 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
 | 2026-11-27 | X | [§10 API contract proposal](2026-11-27-X-api-contract-proposal.md) | A |
+| 2026-11-27 | A2 | [Walking-skeleton screens](2026-11-27-A2-walking-skeleton-screens.md) | A |
+| 2026-11-27 | A3 | [SafeMarkdown and the HTML-sink lint rule](2026-11-27-A3-safe-markdown.md) | A |
+| 2026-11-27 | A1 | [React shell and npm hardening](2026-11-27-A1-react-shell.md) | A |
 | 2026-11-26 | D7 | [Course blog indexing](2026-11-26-D7-blog-indexing.md) | D |
 | 2026-11-26 | D8 | [Citation fetch service](2026-11-26-D8-citation-fetch-service.md) | D |
 | 2026-11-26 | D4 | [Isolated document ingestion](2026-11-26-D4-document-ingestion.md) | D |
