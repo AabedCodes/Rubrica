@@ -20,24 +20,8 @@ Each section owner (see `docs/plan/README.md`, "Milestone 2 deliverables and own
 
 ## Index
 
-Add a line for your entry here, newest first.
+There is no hand-maintained index: **the folder listing is the index.** File names start with the date and task ID, so they already sort by date and can be filtered by task. A shared table made every PR edit the same lines, which caused a merge conflict in every open PR on 29 Nov. To get a table, run:
 
-| Date | Task | Entry | Author |
-|---|---|---|---|
-| 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
-| 2026-11-27 | A2 | [Walking-skeleton screens](2026-11-27-A2-walking-skeleton-screens.md) | A |
-| 2026-11-27 | A3 | [SafeMarkdown and the HTML-sink lint rule](2026-11-27-A3-safe-markdown.md) | A |
-| 2026-11-27 | A1 | [React shell and npm hardening](2026-11-27-A1-react-shell.md) | A |
-| 2026-11-26 | D7 | [Course blog indexing](2026-11-26-D7-blog-indexing.md) | D |
-| 2026-11-26 | D8 | [Citation fetch service](2026-11-26-D8-citation-fetch-service.md) | D |
-| 2026-11-26 | D4 | [Isolated document ingestion](2026-11-26-D4-document-ingestion.md) | D |
-| 2026-11-26 | D5 | [Course-scoped retrieval](2026-11-26-D5-scoped-retrieval.md) | D |
-| 2026-11-26 | D8 | [Citation URL preflight](2026-11-26-D8-citation-url-preflight.md) | D |
-| 2026-11-22 | X | [Worklog convention (this folder)](2026-11-22-X-worklog-convention.md) | E |
-| 2026-11-22 | E14 | [AI-assisted development policy, runbook, report drafts](2026-11-22-E14-policy-runbook-drafts.md) | E |
-| 2026-11-22 | E2 | [Edge proxy: egress gap on Docker Desktop](2026-11-22-E2-edge-proxy.md) | E |
-| 2026-11-22 | X | [Role claims](2026-11-22-X-role-claims.md) | E |
-| 2026-11-22 | E7 | [Package admission check](2026-11-22-E7-admission-check.md) | E |
-| 2026-11-22 | E3 | [CI skeleton and pin checker](2026-11-22-E3-ci-skeleton.md) | E |
-| 2026-11-22 | E2 | [Compose stack, networks, hardening](2026-11-22-E2-compose-stack.md) | E |
-| 2026-11-22 | E1 | [Repository skeleton](2026-11-22-E1-repo-skeleton.md) | E |
+```sh
+python scripts/worklog_index.py          # prints a Markdown table, newest first
+```
