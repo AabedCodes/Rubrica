@@ -24,12 +24,18 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
-| 2026-11-28 | A6 | [Chat panel, appeals, blog, materials](2026-11-28-A6-chat-appeals-blog-materials.md) | A |
+| 2026-11-29 | X | [Second §10 proposal (A5–A7 routes and bodies)](2026-11-29-X-api-contract-proposal-2.md) | A |
+| 2026-11-28 | A9 | [BO1–BO5 measurement script](2026-11-28-A9-bo-metrics.md) | A |
+| 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
 | 2026-11-28 | A7 | [Confirmation screens, manual queue, audit view, pause](2026-11-28-A7-confirm-audit-pause.md) | A |
+| 2026-11-28 | A6 | [Chat panel, appeals, blog, materials](2026-11-28-A6-chat-appeals-blog-materials.md) | A |
 | 2026-11-27 | A5 | [Review screen](2026-11-27-A5-review-screen.md) | A |
 | 2026-11-27 | A2 | [Walking-skeleton screens](2026-11-27-A2-walking-skeleton-screens.md) | A |
 | 2026-11-27 | A3 | [SafeMarkdown and the HTML-sink lint rule](2026-11-27-A3-safe-markdown.md) | A |
 | 2026-11-27 | A1 | [React shell and npm hardening](2026-11-27-A1-react-shell.md) | A |
+| 2026-11-27 | X | [§10 API contract proposal](2026-11-27-X-api-contract-proposal.md) | A |
+| 2026-11-27 | A10 | [System card and disclosure statement (draft)](2026-11-27-A10-system-card.md) | A |
+| 2026-11-27 | A4 | [Blind hand-grading sample for BO2 (prepared)](2026-11-27-A4-blind-sample.md) | A |
 | 2026-11-26 | D7 | [Course blog indexing](2026-11-26-D7-blog-indexing.md) | D |
 | 2026-11-26 | D8 | [Citation fetch service](2026-11-26-D8-citation-fetch-service.md) | D |
 | 2026-11-26 | D4 | [Isolated document ingestion](2026-11-26-D4-document-ingestion.md) | D |
