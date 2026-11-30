@@ -24,6 +24,7 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
+| 2026-12-01 | D4 | [Transformers 5.x compatibility decision](2026-12-01-D4-transformers-5.md) | D |
 | 2026-11-29 | E12 | [First real finding fixed (mistune), transformers accepted](2026-11-29-E12-mistune-fix.md) | E |
 | 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
 | 2026-11-27 | A2 | [Walking-skeleton screens](2026-11-27-A2-walking-skeleton-screens.md) | A |
