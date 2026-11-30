@@ -9,7 +9,7 @@
 
 ## What was done
 
-`docs/handover/2026-11-30-handover-from-aabed.md` lists every remaining E and B task with its plan reference, new owner, status and blocker. Two issues carry the same checklists.
+`docs/plan/README.md` §3 gains a "Reassignments (30 Nov)" table listing every remaining E and B task with its plan reference, new owner, status and blocker, plus the names behind the role letters. Two issues carry the same checklists. The A4 blind hand-grading (the BO2 human baseline) also goes to Omar.
 
 ## Decisions
 
@@ -17,8 +17,10 @@
 |---|---|---|
 | Omar takes all of B, plus E4–E6, report §4–§6, E15 and E16 | split B between Omar and Nour | B was Omar's role. E4–E6 are what B5, T-28 and T-32 test, so one person owns both sides |
 | Nour takes E9–E11 and T-15, T-25, T-26, T-30 | give Nour nothing extra | they hook into Nour's own C1 adapter and C3 harness. Risk: Nour has started none of C yet, so these come after C1–C4 |
-| Aabed keeps repo admin and the A4 grading | hand over admin | admin rights belong to the account; the grader must not be C |
-| One handover file plus one issue per person | one issue per task | fewer notifications; the file is the record, the issues are the to-do lists |
+| Aabed keeps repo admin | hand over admin | admin rights belong to the account |
+| Record the reassignment in `docs/plan/README.md` §3 | a separate handover file | one place for ownership; the plan README is where everyone already looks |
+| One issue per person | one issue per task | fewer notifications; the issues are the to-do lists |
+| A4 blind grading goes to Omar | Aabed; Nour | it has to be a human who isn't C (Nour is C); Aabed handed off his tasks |
 
 ## Open items
 
