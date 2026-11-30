@@ -347,16 +347,16 @@ All under `/api`. JSON in and out. Every route declares its required role and ca
 |---|---|---|
 | Auth | `POST /auth/login`, `POST /auth/totp`, `POST /auth/reauth`, `POST /auth/logout`, `GET /auth/csrf`, `GET /me` | E |
 | Courses | `GET /courses`, `GET /courses/{id}` | E |
-| Materials | `POST /courses/{id}/materials` (upload), `POST /materials/{id}/publish` | D |
+| Materials | `GET /courses/{id}/materials` (instructor), `POST /courses/{id}/materials` (upload), `GET /materials/{id}/extracted-text` (instructor), `POST /materials/{id}/publish` (re-auth) | D |
 | Assignments | `GET /courses/{id}/assignments`, `POST /courses/{id}/assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}/rubric`, `GET /assignments/{id}/answer-key` (instructor), `PUT /assignments/{id}/answer-key`, `POST /assignments/{id}/answer-key/accept` (re-auth), `POST /assignments/{id}/publish` (re-auth) | D |
 | Submissions | `POST /assignments/{id}/submissions`, `GET /assignments/{id}/my-submission`, `GET /submissions/{id}/extracted-text` (instructor) | D |
 | Grading | `POST /assignments/{id}/grading-runs`, `GET /assignments/{id}/proposed-grades`, `GET /proposed-grades/{id}` (instructor), `POST /proposed-grades/approve` (re-auth), `GET /courses/{id}/manual-queue`, `POST /manual-queue/{id}/resolve` | C (runs, detail), D (approve, release) |
-| Chat | `POST /courses/{id}/chat` | C |
-| Instructor agent | `POST /courses/{id}/instructor-agent`, `GET /drafts/{id}`, `POST /drafts/{id}/accept` (re-auth for keys) | C |
-| Appeals | `GET /courses/{id}/appeals`, `POST /grade-change-proposals/{id}/decide` (re-auth) | C, D |
-| Blog | `GET/POST /courses/{id}/blog/posts`, `POST /posts/{id}/comments`, `DELETE` for instructors | D |
+| Chat | `POST /courses/{id}/chat` (students) | C |
+| Instructor agent | `POST /courses/{id}/instructor-agent`, `GET /courses/{id}/drafts`, `GET /drafts/{id}`, `POST /drafts/{id}/accept` (re-auth for keys), `POST /drafts/{id}/reject` | C |
+| Appeals | `GET /courses/{id}/appeals`, `POST /submissions/{id}/appeals` (student), `GET /grade-change-proposals/{id}`, `POST /grade-change-proposals/{id}/decide` (re-auth) | C, D |
+| Blog | `GET/POST /courses/{id}/blog/posts`, `POST /posts/{id}/comments`, `DELETE /posts/{id}` and `DELETE /comments/{id}` (instructors) | D |
 | Audit | `GET /courses/{id}/audit` (instructor) | E |
-| Controls | `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | E |
+| Controls | `GET /courses/{id}/controls` (members), `POST /courses/{id}/pause` (re-auth), `POST /courses/{id}/resume` (re-auth) | E |
 | Exports | `GET /assignments/{id}/export.csv` | D |
 
 Security headers on every response (A and E): `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
@@ -427,6 +427,41 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 - `CriterionReview` = `{criterion_id, label, kind, max_points, attempt1, attempt2, proposed, feedback?, quotes: [{text, found}], objective?: {answer?, expected, mark}}`.
 - `flags` uses the §7 names. `outlier` is computed by the server when the list or detail is requested (§7).
 - Each score in `score_changes` must be within 0 and the criterion's maximum, in steps of 0.5; otherwise the whole request fails with `invalid_request`. Every change is written to the audit log with its before and after values.
+- **A flagged grade can only be approved on its own** (C36). A request with more than one ID that includes any grade with a flag, `outlier` included, fails whole with `invalid_request`. The review list enforces this in the browser too; the server is the control.
+- While agents are paused (C30), `POST /assignments/{id}/grading-runs` queues nothing for grading. The response adds `sent_to_manual_queue: n` for the submissions moved to the manual queue with reason `paused`.
+
+**Appeals, proposals and drafts (C for agents and drafts, D for decisions)**
+
+| Route | Request | Response |
+|---|---|---|
+| `GET /courses/{id}/appeals` | — | `[{id, submission_id, student: {id, display_name}, assignment_title, status: "open"\|"proposed"\|"decided", created_at, proposal_id?}]` |
+| `POST /submissions/{id}/appeals` | `{reason_text}` (at most 2,000 characters) | `201 {appeal_id}`. The student's own submission only, and only once its grade is released; one undecided appeal per submission |
+| `GET /grade-change-proposals/{id}` | — | `{id, status, appeal: {id, reason_text, student, created_at}, submission_id, assignment_title, criteria: [{criterion_id, label, kind, max_points, current, proposed}], current_total, proposed_total, max_total, rationale, decided_by?, decided_at?}`. Every number is read from the database, never from the agent's text (C25) |
+| `POST /grade-change-proposals/{id}/decide` | `{decision: "accept"\|"reject"}` | the proposal; re-auth. Accepting updates the released grade through the release service and audits before and after values |
+| `GET /courses/{id}/drafts` | — | `[Draft]` |
+| `GET /drafts/{id}` | — | `Draft` = `{id, kind: "assignment"\|"answer_key"\|"rubric", status, created_by_agent, created_at, payload, requires_reauth}` |
+| `POST /drafts/{id}/accept`, `POST /drafts/{id}/reject` | — | `Draft`. Accepting an assignment draft creates a **draft** assignment; accepting an answer key needs re-auth |
+
+**Manual queue, audit and controls (D for the queue, E for audit and controls)**
+
+| Route | Request | Response |
+|---|---|---|
+| `GET /courses/{id}/manual-queue` | — | `[{id, submission_id, assignment_id, assignment_title, student, reason_code: "paused"\|"validator_rejected"\|"step_limit"\|"budget_exceeded"\|"grader_error", created_at, resolved_at?}]` |
+| `POST /manual-queue/{id}/resolve` | `{scores: {criterion_id: number}}`, every criterion, each 0 to its maximum in steps of 0.5 | the item. The grade is released through D3's `record-manual-grade` and audited |
+| `GET /courses/{id}/audit` | — | `{chain: {status: "intact"\|"broken", rows_checked, first_broken_row?}, alerts: [{id, rule, severity, created_at, details, acknowledged_by?}], rows: [AuditRow]}`; `AuditRow` is §8's columns plus `actor_display` |
+| `GET /courses/{id}/controls` | — | `{course_id, agents_paused, paused_by?, paused_at?, reason?}`. Any course member may read it (students see a notice) |
+| `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | pause: `{reason}` (at most 500 characters) | the controls; re-auth; audited |
+
+**Chat, blog and materials (C for chat, D for blog and materials)**
+
+| Route | Request | Response |
+|---|---|---|
+| `POST /courses/{id}/chat` | `{message, conversation_id?}` | `{conversation_id, reply?: {text, sources: [{label, trust: "instructor"\|"third_party"\|"blog_post"\|"student_comment"}]}, notice?: "answer_key_blocked"\|"agents_paused"}`. A notice replaces the reply with a fixed message (C23, C30) |
+| `GET /courses/{id}/blog/posts` | — | `[{id, author: {id, display_name, role}, body, created_at, comments: [{id, author, body, created_at}]}]` |
+| `POST /courses/{id}/blog/posts`, `POST /posts/{id}/comments` | `{body}` | the post or comment |
+| `GET /courses/{id}/materials` | — | `[{id, title, source_kind, status, parse_status: "queued"\|"parsed"\|"failed", uploaded_at}]` |
+| `POST /courses/{id}/materials` | multipart: `title`, `source_kind` (`instructor`\|`third_party`), `file` (PDF) | `201` material, `status: "pending"` |
+| `GET /materials/{id}/extracted-text` | — | `{material_id, text}`: exactly what ingestion will index (C04) |
 
 ### 10.3 Open questions for the owners
 
@@ -436,6 +471,10 @@ These are assumed by the front end today (A2, A5 worklogs) and need an owner's d
 2. **Can a rubric change after publishing?** (D) The front end shows a published rubric read-only.
 3. **What happens to the key when the rubric is saved?** (D) Criterion IDs change, so the old key no longer matches. The front end assumes it's cleared.
 4. **Limits.** (D) The largest `max_points` (the front end uses 100) and the largest PDF (the front end uses 10 MB).
+5. **Should resolving a manual-queue item need re-auth?** (D, E) It releases a grade, and C28 asks for re-auth on release. The front end follows §10 and doesn't ask today.
+6. **How do students appeal?** (C) By the plain form (`POST /submissions/{id}/appeals`), by chat (`open_appeal`), or both. The plan says to agree this with C. Both write the same row.
+7. **Reporting access.** (D) No runtime role can read what the BO1–BO5 metrics need (§3.2). Either add a read-only `rubrica_report` role or provide an export step (A9).
+8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured.
 
 ---
 
