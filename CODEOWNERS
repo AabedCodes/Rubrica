@@ -1,8 +1,9 @@
 # Code owners (docs/plan/E-platform-devsecops-engineer.md, E1).
 # Later rules win. Every PR also needs one approving review from any member.
 #
-# Known handles: E = @AabedCodes. The other roles still need their GitHub
-# handles filled in; until then those paths fall back to the default rule.
+# Known handles: A = @JoudyElGayar, E = @AabedCodes. The other roles still need
+# their GitHub handles filled in; until then those paths fall back to the
+# default rule.
 # TODO(team): replace each <B>/<C>/<D> placeholder line with the real handle
 # and uncomment it.
 
@@ -18,6 +19,13 @@
 /aibom/                                  @AabedCodes
 /security/                               @AabedCodes
 /CODEOWNERS                              @AabedCodes
+
+# Person A (docs/plan/A-product-owner.md): front end, end-to-end tests,
+# system card and disclosure statement.
+/frontend/                               @JoudyElGayar
+/tests/e2e/                              @JoudyElGayar
+/docs/system-card.md                     @JoudyElGayar
+/docs/disclosure.md                      @JoudyElGayar
 
 # /backend/mcp_server/                   @<C>
 # /prompts/                              @<C>

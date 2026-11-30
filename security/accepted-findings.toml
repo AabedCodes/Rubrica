@@ -1,0 +1,51 @@
+# Accepted scanner findings (E8, E12; brief Appendix C treatment rules).
+#
+# A High or Critical finding can only be accepted with a written justification
+# and an expiry date; scripts/scan_gate.py fails the build once it expires.
+# Every entry here also gets a row in docs/remediation-log.md (decision: accept).
+#
+# [[finding]]
+# id = "CVE-2026-12345"        # matched against the finding's ID and aliases
+# package = "example-package"  # optional: restrict to one package
+# justification = "why the risk is acceptable, with the Appendix C rating"
+# expires = 2026-12-31
+# owner = "E"
+
+# transformers 4.57.6 (embedding extra only; image `embedding`, processes 5 and 6).
+# All four need Rubrica to load an *untrusted* model: remote code, a custom
+# generation config, or attacker-controlled file paths. Rubrica loads exactly one
+# model, BAAI/bge-small-en-v1.5 at a pinned revision, after
+# backend/retrieval/model_files.py:verify_embedding_files checks every file's
+# SHA-256 against aibom/models.lock, with local_files_only=True,
+# use_safetensors=True and no trust_remote_code (backend/retrieval/embedding.py).
+# Residual: Low (L1 x I4 = 4 under Appendix C). Fix path is transformers 5.x, a
+# major upgrade that can change embeddings (T-36), so D evaluates it; the
+# acceptance expires at submission.
+
+[[finding]]
+id = "CVE-2026-4372"
+package = "transformers"
+justification = "RCE via loading a crafted model; we load only a hash-pinned local safetensors model (see header). Appendix C: Low, accept until 5.x is evaluated by D."
+expires = 2026-12-09
+owner = "E (D to evaluate transformers 5.x)"
+
+[[finding]]
+id = "CVE-2026-5241"
+package = "transformers"
+justification = "trust_remote_code override; we never pass trust_remote_code and load only local verified files (see header). Appendix C: Low."
+expires = 2026-12-09
+owner = "E (D to evaluate transformers 5.x)"
+
+[[finding]]
+id = "CVE-2026-80047"
+package = "transformers"
+justification = "File write via load_custom_generate; we use BertModel embeddings only, no generation configs. No upstream fix yet. Appendix C: Low."
+expires = 2026-12-09
+owner = "E (D to evaluate transformers 5.x)"
+
+[[finding]]
+id = "CVE-2026-9856"
+package = "transformers"
+justification = "Path traversal when loading model files; we load a fixed local directory whose file list and hashes come from aibom/models.lock. Appendix C: Low."
+expires = 2026-12-09
+owner = "E (D to evaluate transformers 5.x)"

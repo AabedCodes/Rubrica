@@ -71,6 +71,38 @@ Roles say who leads an area, not who does all of it. Every member writes code, w
 | Database schema and row-level security, seed data, ingestion, retrieval, fetcher, output sinks, release service | D | `backend/db/`, `backend/ingestion/`, `backend/retrieval/`, `backend/fetcher/`, `backend/release/`, `seed/` |
 | Repo and Compose, identities and credentials, CI gates, SBOM, supply chain, monitoring, kill switch, runbook | E | `deploy/`, `.github/`, `backend/identity/`, `scripts/`, `docs/runbook.md`, `aibom/` |
 
+**People:** A = Joudy, B = Omar, C = Nour, D = Maha, E = Aabed.
+
+### Reassignments (30 Nov)
+
+Aabed (E) finished E1–E3, E7, E8, E12, E14 and the E16 practice, and covered B1, B2, B4 and B8 from 28 Nov. His remaining tasks move to **Omar** and **Nour** as below; the to-do lists are issues **#36** (Omar) and **#37** (Nour). Aabed keeps **repository admin** (merges, branch protection, required checks), which can't move to another account; ask him for those. The plan files keep their original task numbers.
+
+| Task | Plan reference | New owner | Status (30 Nov) | Blocked by |
+|---|---|---|---|---|
+| B7 threat-model revision + revised DFDs | `B-security-architect.md` §B7 | Omar | started: `docs/threat-model/changes.md` | none; **draft due Wed 2 Dec** |
+| Report §4, §5, §6 | `E-platform-devsecops-engineer.md` §E14 | Omar | drafts in `docs/report/04-06`; data in `docs/remediation-log.md` and the worklog | none |
+| B10 report assembly (editor) | B §B10 | Omar | not started | sections |
+| **A4 blind hand-grading (BO2 baseline)** | `A-product-owner.md` §A4 | **Omar** | sheet and packet merged (#20) | none: **a human grades, not an AI**, and must not be C |
+| E4 FastAPI app skeleton + login, TOTP, sessions, CSRF, re-auth, security headers | E §E4 | Omar | not started | issue #29 (Maha: grants on `sessions`) |
+| E5 capability tokens | E §E5 | Omar | not started | issue #29 (`capability_tokens`) |
+| E6 audit library + `verify_audit_chain.py` | E §E6 | Omar | not started | issue #29 (hash-chain trigger) |
+| B3 route authorization matrix, T-27 | B §B3 | Omar | not started | E4 |
+| B5 token-scope suite | B §B5 | Omar | not started | E5, C2 |
+| B6 T-14, T-32; T-28 | B §B6, E §E13 | Omar | not started | D6 (Maha), E6, E4 |
+| B9 traceability matrix, B11 control-demo rehearsal | B §B9, §B11 | Omar | not started | B8 results, A, C |
+| E15 clean-machine README run | E §E15 | Omar, with Nour | not started | everything; **Tue 8 Dec** |
+| E16 real advisory drill | E §E16 | Omar | practice done: `docs/advisory-drill/practice-2026-11-30.md` | instructors' advisory (Week 13) |
+| E9 limits and budget caps | E §E9 | Nour | not started | E4 and Nour's own C1 adapter |
+| E10 kill switch + course pause | E §E10 | Nour | not started | Nour's C3 harness; issue #29 (`course_controls`); A's button (done in A7) |
+| E11 alert rules + monitor job | E §E11 | Nour | not started | E6; issue #29 (`alerts`) |
+| T-25, T-26 flood tests | E §E13 | Nour | not started | E9 |
+| T-15 parser isolation, T-30 model-file tests | E §E13 | Nour | not started | PRs #27 and #34 merged |
+| Test DB image to pgvector 0.8.7; make `db-tests` and the E8 jobs required | worklog `2026-11-29-E8-sbom-and-gates.md` | Nour (code), Aabed (settings) | not started | PRs #27, #34 merged |
+
+Nour's own C tasks (C1–C12) come first: nothing AI exists yet, and the walking skeleton was due 27 Nov. E9–E11 were chosen for Nour because they plug into the C1 adapter and C3 harness he writes anyway.
+
+**Already built, don't rebuild:** the platform and CI (`deploy/`, `.github/workflows/`, `scripts/egress_smoke.sh`); the verification framework and guide (`tests/verification/README.md`, PR #27); supply-chain tooling (`make scan`, `make sbom`, `make affected`, `security/accepted-findings.toml`, whose acceptances expire **9 Dec**; PRs #33, #34); the runbook, AI-development policy, report drafts §4–§6 and the threat-model change log.
+
 ### Milestone 2 deliverables and owners
 
 | Deliverable (brief 5.3) | Owner | Contributors |
