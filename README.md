@@ -35,7 +35,8 @@ All model calls use the scripted fake model (`LLM_PROVIDER=fake`) until the team
 | `make test` | Run the test suite | all |
 | `make verify` | Run `tests/verification/` and write `docs/verification/report.md` | B |
 | `make sbom` | Merged CycloneDX SBOM + AI-BOM | E |
-| `make scan` | OSV-Scanner, pip-audit, npm audit, gitleaks, Trivy | E |
+| `make scan` | gitleaks, Trivy + OSV-Scanner over lockfiles, Trivy over images, model check | E |
+| `make affected NAME=x SPEC="<2.0"` | Advisory drill: is a component in our SBOM, and where | E |
 
 ## Repository layout
 

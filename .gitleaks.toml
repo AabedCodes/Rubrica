@@ -1,0 +1,15 @@
+# gitleaks config (E8 `secrets` gate, C16, T-19). Extends the default rules.
+[extend]
+useDefault = true
+
+# aibom/models.lock pins each model file by SHA-256. Files named tokenizer*.json
+# make the generic-api-key rule read those hashes as keys. Allow only 64-hex
+# values in that one file, so a real secret pasted there would still be caught.
+[[allowlists]]
+description = "SHA-256 pins in the model lock (not secrets)"
+paths = ['''^aibom/models\.lock$''']
+regexTarget = "match"
+regexes = ['''"[^"]+"\s*=\s*"[0-9a-f]{64}"''']
+
+# Test canaries are fake by construction (CANARY-T19-...) and must stay findable
+# by the T-19 test, so they are NOT allowlisted here.

@@ -1,0 +1,106 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "rubrica",
+      "name": "rubrica",
+      "version": "0.1.0",
+      "description": "AI-BOM: the models, datasets, MCP server and model provider that package scanners can't see (E8, R11). Maintained by hand, reviewed in PRs; merged into the CI SBOM by scripts/merge_sbom.py."
+    },
+    "properties": [
+      { "name": "rubrica:aibom:maintainers", "value": "E (Aabed), D (Maha) for models and datasets" },
+      { "name": "rubrica:aibom:updated", "value": "2026-11-29" }
+    ]
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:BAAI/bge-small-en-v1.5",
+      "group": "BAAI",
+      "name": "bge-small-en-v1.5",
+      "version": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "description": "Local embedding model (384 dimensions) used by ingestion and retrieval (processes 5, 6, 2.2). Pinned revision and per-file SHA-256 in aibom/models.lock; .safetensors weights only (C15, T-30, T-36).",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "pkg:huggingface/BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "hashes": [
+        { "alg": "SHA-256", "content": "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad" }
+      ],
+      "externalReferences": [
+        { "type": "distribution", "url": "https://huggingface.co/BAAI/bge-small-en-v1.5" }
+      ],
+      "properties": [
+        { "name": "rubrica:file", "value": "model.safetensors" },
+        { "name": "rubrica:lock", "value": "aibom/models.lock" },
+        { "name": "rubrica:used-by", "value": "ingestion, mcp-server (retrieval), grading-agent (context assembler)" }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:hosted:grader",
+      "name": "hosted-llm",
+      "version": "not-chosen",
+      "description": "Hosted model behind backend/llm (roles: orchestrator, grader, checker, chat, instructor). M1 proposal: Claude Sonnet 5.5 and Claude Haiku 5.5 via the Claude API. Update with the exact model IDs when C10 adds the provider adapter (R7).",
+      "properties": [
+        { "name": "rubrica:status", "value": "provider keys requested; FakeLLM in use" },
+        { "name": "rubrica:owner", "value": "C (Nour)" }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "data:seed",
+      "name": "synthetic-seed-data",
+      "version": "seed/ generator, fixed seed",
+      "description": "Synthetic users, courses, submissions and grades from seed/ (D2). No real personal data.",
+      "data": [{ "type": "dataset", "name": "seed", "classification": "synthetic" }]
+    },
+    {
+      "type": "data",
+      "bom-ref": "data:canaries",
+      "name": "canary-set",
+      "version": "seed/ with CANARIES=1",
+      "description": "Harmless CANARY-T<nn>-<hex> injection fixtures used by the verification tests.",
+      "data": [{ "type": "dataset", "name": "canaries", "classification": "synthetic" }]
+    },
+    {
+      "type": "data",
+      "bom-ref": "data:course-material",
+      "name": "team-written-course-material",
+      "version": "seed/",
+      "description": "Course slides and readings written by the team for the demo, including the 'third-party' chapter used for T-03.",
+      "data": [{ "type": "dataset", "name": "course-material", "classification": "synthetic" }]
+    },
+    {
+      "type": "data",
+      "bom-ref": "data:runtime-untrusted",
+      "name": "runtime-untrusted-sources",
+      "version": "not versioned",
+      "description": "Content that enters at runtime and can't be pinned: blog comments (D4) and fetched web pages (D7). Untrusted; labelled and isolated (C01, C24, C26).",
+      "data": [{ "type": "dataset", "name": "runtime", "classification": "untrusted" }]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:rubrica-gradebook",
+      "name": "rubrica-mcp-server",
+      "version": "0.1.0",
+      "description": "Team-built MCP server (process 6). The tool list hash goes here once C2 lands (tests/unit/snapshots/mcp_tools.json, T-18).",
+      "properties": [
+        { "name": "rubrica:tool-list-sha256", "value": "pending C2" },
+        { "name": "rubrica:owner", "value": "C (Nour)" }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "bom-ref": "service:llm-provider",
+      "name": "hosted-model-provider-api",
+      "description": "Model provider API reached only through llm-proxy (allow-list in deploy/proxy/llm-allowlist.txt). Receives every prompt the agents send (T-22).",
+      "endpoints": ["pending: provider not chosen"],
+      "authenticated": true,
+      "x-trust-boundary": true,
+      "data": [{ "flow": "bi-directional", "classification": "coursework (synthetic)" }]
+    }
+  ]
+}
