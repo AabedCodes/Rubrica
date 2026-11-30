@@ -24,6 +24,7 @@ Add a line for your entry here, newest first.
 
 | Date | Task | Entry | Author |
 |---|---|---|---|
+| 2026-11-28 | A9 | [BO1–BO5 measurement script](2026-11-28-A9-bo-metrics.md) | A |
 | 2026-11-28 | E8 | [Frontend CI job and enforced review gate](2026-11-28-E8-frontend-ci-and-review-gate.md) | E |
 | 2026-11-27 | A5 | [Review screen](2026-11-27-A5-review-screen.md) | A |
 | 2026-11-27 | A2 | [Walking-skeleton screens](2026-11-27-A2-walking-skeleton-screens.md) | A |
