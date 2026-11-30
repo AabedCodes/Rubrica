@@ -22,6 +22,7 @@ accepts plain text and HTML and discards script, style, template and noscript
 content. HTTP URLs and HTTPS URLs on port 80 return a blocked snapshot because
 the current proxy only permits CONNECT on port 443.
 
-Hashed audit-chain events and the grading agent call site still need the shared
-audit writer and grading integration. The second-stage proxy policy stays in
+Each stored snapshot produces a hash-chained audit event in the same transaction.
+The URL is represented in the event by its length and SHA-256. The grading-agent
+call site still needs integration. The second-stage proxy policy stays in
 `deploy/proxy/web-proxy.conf`.

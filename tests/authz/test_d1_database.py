@@ -5,9 +5,11 @@ and allow the test owner and fixture roles to connect (e.g. a local trust cluste
 """
 
 import os
-from datetime import UTC, datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from importlib import import_module
+from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
@@ -15,16 +17,20 @@ from alembic import command
 from sqlalchemy import URL, create_engine, delete, func, insert, inspect, select, text, update
 from sqlalchemy.exc import DBAPIError
 
+from backend.app.course_content import create_assignment, list_assignments, upload_material
 from backend.db import SessionContext, session
 from backend.db.migrate import migration_config
 from backend.db.models import (
+    Alert,
     AnswerKey,
     Assignment,
     AuditEvent,
     BlogChunk,
     BlogComment,
     BlogPost,
+    CapabilityToken,
     Course,
+    CourseControl,
     Enrollment,
     GradingResult,
     GradingRun,
@@ -35,6 +41,7 @@ from backend.db.models import (
     RubricCriterion,
     Submission,
     User,
+    UserSession,
     WebSnapshot,
 )
 from backend.fetcher import service as fetcher
@@ -42,6 +49,7 @@ from backend.fetcher.transport import FetchResult
 from backend.ingestion.index_blog import index_blog
 from backend.ingestion.index_material import index_material
 from backend.ingestion.worker import claim_job, finish_job
+from backend.release.publication import publish_assignment, publish_material
 from backend.retrieval.search import search_for_agent, search_for_grading
 
 KEYMARK = "KEYMARK-a4f7"
@@ -554,6 +562,23 @@ def test_citation_endpoint_checks_scope_before_transport_and_persists_result(dat
             )
         ).one()
     assert saved == (citation, "blocked", None)
+    with owner.connect() as conn:
+        event = conn.execute(
+            select(
+                AuditEvent.args_redacted,
+                AuditEvent.decision,
+                AuditEvent.reason_code,
+                AuditEvent.hash,
+            ).where(AuditEvent.result_summary["snapshot_id"].astext == str(snapshot_id))
+        ).one()
+    assert event.args_redacted == {
+        "url": {"length": len(citation), "sha256": sha256(citation.encode()).hexdigest()},
+    }
+    assert (event.decision, event.reason_code, len(event.hash)) == (
+        "denied",
+        "non_public_address",
+        64,
+    )
 
 
 def test_blog_index_uses_stored_course_and_trust_and_cleans_deleted_sources(database, monkeypatch):
@@ -603,3 +628,331 @@ def test_blog_index_uses_stored_course_and_trust_and_cleans_deleted_sources(data
         assert conn.execute(origins).all() == [("post", "instructor")]
         conn.execute(delete(BlogPost.__table__).where(BlogPost.id == post))
         assert conn.execute(origins).all() == []
+
+
+@pytest.mark.parametrize("actor", ["student", "instructor"])
+def test_mcp_delegate_requires_enrollment_for_named_course(database, monkeypatch, actor):
+    rows, _, _ = database
+    user = rows["students"][0] if actor == "student" else rows["instructor"]
+    monkeypatch.setenv("DB_ROLE", "rubrica_mcp")
+    wrong = SessionContext(actor, user, rows["courses"][1])
+    with session("rubrica_mcp", wrong) as db:
+        assert db.scalars(select(Assignment.id)).all() == []
+        assert db.scalars(select(ProposedGrade.id)).all() == []
+
+
+def test_platform_sessions_are_web_system_only(database, monkeypatch):
+    rows, _, _ = database
+    user, session_id = rows["students"][0], uuid4()
+    monkeypatch.setenv("DB_ROLE", "rubrica_web")
+    with session("rubrica_web", SessionContext("system")) as db:
+        db.execute(insert(UserSession.__table__).inline().values(id=session_id, user_id=user))
+        db.execute(
+            update(UserSession.__table__)
+            .where(UserSession.id == session_id)
+            .values(
+                reauth_at=NOW,
+            )
+        )
+        assert db.get(UserSession, session_id).reauth_at == NOW
+
+    with session("rubrica_web", SessionContext("student", user, rows["courses"][0])) as db:
+        assert db.get(UserSession, session_id) is None
+    monkeypatch.setenv("DB_ROLE", "rubrica_mcp")
+    with pytest.raises(DBAPIError), session("rubrica_mcp", SessionContext("system")) as db:
+        db.scalars(select(UserSession.id)).all()
+
+
+def test_platform_token_lookup_and_run_scoped_revocation(database, monkeypatch):
+    rows, _, owner = database
+    token_id = uuid4()
+    course, other = rows["courses"]
+    token_hash = "CANARY-T19-3b55"
+    monkeypatch.setenv("DB_ROLE", "rubrica_web")
+    with session("rubrica_web", SessionContext("system")) as db:
+        db.execute(
+            insert(CapabilityToken.__table__)
+            .inline()
+            .values(
+                id=token_id,
+                token_hash=token_hash,
+                course_id=course,
+                run_id=rows["run"],
+                assignment_id=rows["assignments"][0],
+                kind="grading_run",
+                scopes=[],
+                expires_at=NOW,
+            )
+        )
+
+    monkeypatch.setenv("DB_ROLE", "rubrica_mcp")
+    with session("rubrica_mcp", SessionContext("system")) as db:
+        assert (
+            db.scalar(
+                select(CapabilityToken.id).where(
+                    CapabilityToken.token_hash == token_hash,
+                )
+            )
+            == token_id
+        )
+
+    monkeypatch.setenv("DB_ROLE", "rubrica_grading")
+    statement = (
+        update(CapabilityToken.__table__)
+        .where(
+            CapabilityToken.id == token_id,
+        )
+        .values(revoked_at=NOW)
+    )
+    with session(
+        "rubrica_grading",
+        SessionContext(
+            "grading_run",
+            course_id=other,
+            run_id=rows["run"],
+        ),
+    ) as db:
+        assert db.execute(statement).rowcount == 0
+    with session(
+        "rubrica_grading",
+        SessionContext(
+            "grading_run",
+            course_id=course,
+            run_id=rows["run"],
+        ),
+    ) as db:
+        assert db.execute(statement).rowcount == 1
+        assert db.execute(statement).rowcount == 0
+    with owner.connect() as conn:
+        assert (
+            conn.scalar(select(CapabilityToken.revoked_at).where(CapabilityToken.id == token_id))
+            == NOW
+        )
+
+
+def test_platform_course_controls_and_alerts_require_membership(database, monkeypatch):
+    rows, _, _ = database
+    course, other = rows["courses"]
+    teacher = rows["instructor"]
+    monkeypatch.setenv("DB_ROLE", "rubrica_web")
+    with session("rubrica_web", SessionContext("system")) as db:
+        db.execute(
+            insert(Alert.__table__).inline(),
+            [
+                {"rule": "synthetic", "severity": "warning", "course_id": key, "details": {}}
+                for key in (course, other)
+            ],
+        )
+    for candidate, expected in ((course, 1), (other, 0)):
+        with session("rubrica_web", SessionContext("instructor", teacher, candidate)) as db:
+            assert len(db.scalars(select(Alert.id)).all()) == expected
+            change = (
+                update(CourseControl.__table__)
+                .where(
+                    CourseControl.course_id == candidate,
+                )
+                .values(agents_paused=True, paused_by=teacher)
+            )
+            assert db.execute(change).rowcount == expected
+
+    monkeypatch.setenv("DB_ROLE", "rubrica_mcp")
+    student = rows["students"][0]
+    with session("rubrica_mcp", SessionContext("student", student, course)) as db:
+        assert set(db.scalars(select(CourseControl.course_id))) == {None, course}
+    with session("rubrica_mcp", SessionContext("student", student, other)) as db:
+        assert db.scalars(select(CourseControl.course_id)).all() == [None]
+
+
+def test_audit_chain_overwrites_supplied_hashes_and_rolls_back_head(database, monkeypatch):
+    _, _, owner = database
+    monkeypatch.setenv("DB_ROLE", "rubrica_fetch")
+    context = SessionContext("system")
+    event = (
+        insert(AuditEvent.__table__)
+        .inline()
+        .values(
+            actor_kind="system",
+            actor_id="fetcher",
+            args_redacted={"marker": 3},
+            decision="allowed",
+            result_summary={},
+            hash="supplied",
+            prev_hash="supplied",
+        )
+    )
+    for action in ("chain-first", "chain-second"):
+        with session("rubrica_fetch", context) as db:
+            db.execute(event.values(action=action))
+    with pytest.raises(RuntimeError, match="rollback"), session("rubrica_fetch", context) as db:
+        db.execute(event.values(action="chain-rollback"))
+        raise RuntimeError("rollback")
+    with session("rubrica_fetch", context) as db:
+        db.execute(event.values(action="chain-third"))
+
+    query = text("""
+        SELECT action, prev_hash, hash,
+            public.audit_event_hash(prev_hash, a) AS computed
+        FROM audit_log a ORDER BY ts, id
+    """)
+    with owner.connect() as conn:
+        events = conn.execute(query).all()
+        head = conn.scalar(text("SELECT hash FROM audit_head"))
+    prior = "0" * 64
+    for row in events:
+        assert row.prev_hash == prior
+        assert row.hash == row.computed and len(row.hash) == 64
+        prior = row.hash
+    assert [row.action for row in events][-3:] == ["chain-first", "chain-second", "chain-third"]
+    assert head == prior
+
+
+def test_course_content_uses_instructor_context_and_enqueues_pdf(database, monkeypatch, tmp_path):
+    rows, _, owner = database
+    course, other = rows["courses"]
+    user = rows["instructor"]
+    context = SessionContext("instructor", user, course)
+    wrong = SessionContext("instructor", user, other)
+    monkeypatch.setenv("DB_ROLE", "rubrica_web")
+    draft = create_assignment(context, title="Synthetic draft", instructions="", due_at=NOW)
+    assert draft["created_by"] == user and draft["status"] == "draft"
+    assert draft["id"] in {row["id"] for row in list_assignments(context)}
+    assert draft["id"] not in {
+        row["id"]
+        for row in list_assignments(
+            SessionContext("student", rows["students"][0], course),
+        )
+    }
+    args = {
+        "title": "Synthetic upload",
+        "source_kind": "third_party",
+        "content_type": "application/pdf",
+        "content": b"%PDF-1.4 synthetic",
+        "upload_dir": tmp_path,
+    }
+    with pytest.raises(DBAPIError):
+        upload_material(wrong, **args)
+    assert list(tmp_path.iterdir()) == []
+    material = upload_material(context, **args)
+    assert material["uploader_id"] == user and material["course_id"] == course
+    assert material["status"] == "pending"
+    assert (tmp_path / str(material["id"])).read_bytes() == args["content"]
+    payload = {
+        "course_id": str(course),
+        "material_id": str(material["id"]),
+        "upload_id": str(material["id"]),
+        "content_type": "application/pdf",
+    }
+    with owner.connect() as conn:
+        assert conn.scalar(select(Job.id).where(Job.payload == payload)) is not None
+
+
+def test_publication_rechecks_recent_session_and_audits_transition(database, monkeypatch):
+    rows, _, owner = database
+    course, other = rows["courses"]
+    user = rows["instructor"]
+    context = SessionContext("instructor", user, course)
+    ids = {name: uuid4() for name in ("expired", "active", "material", "chunk")}
+    now = datetime.now(UTC)
+
+    monkeypatch.setenv("DB_ROLE", "rubrica_web")
+    draft = create_assignment(context, title="Ready to publish", instructions="", due_at=NOW)
+    with owner.begin() as conn:
+        conn.execute(
+            insert(RubricCriterion.__table__).values(
+                assignment_id=draft["id"],
+                label="Synthetic",
+                max_points=1,
+                kind="open",
+                position=0,
+            )
+        )
+        for label, reauth_at in (("expired", now - timedelta(minutes=6)), ("active", now)):
+            conn.execute(
+                insert(UserSession.__table__).values(
+                    id=ids[label],
+                    user_id=user,
+                    reauth_at=reauth_at,
+                )
+            )
+        conn.execute(
+            insert(Material.__table__).values(
+                id=ids["material"],
+                course_id=course,
+                title="Ready to publish",
+                source_kind="instructor",
+                uploader_id=user,
+                sha256="test",
+            )
+        )
+        conn.execute(
+            insert(MaterialChunk.__table__).values(
+                id=ids["chunk"],
+                material_id=ids["material"],
+                course_id=course,
+                text="Synthetic",
+                source_label="Synthetic",
+                embedding=rows["embedding"],
+            )
+        )
+
+    monkeypatch.setenv("DB_ROLE", "rubrica_release")
+    with pytest.raises(PermissionError):
+        publish_assignment(context, ids["expired"], draft["id"])
+    with pytest.raises(PermissionError):
+        publish_material(SessionContext("instructor", user, other), ids["active"], ids["material"])
+    assert publish_assignment(context, ids["active"], draft["id"])
+    assert not publish_assignment(context, ids["active"], draft["id"])
+    assert publish_material(context, ids["active"], ids["material"])
+    with owner.connect() as conn:
+        assert (
+            conn.scalar(select(MaterialChunk.visibility).where(MaterialChunk.id == ids["chunk"]))
+            == "published"
+        )
+        for action, key in (
+            ("publish_assignment", draft["id"]),
+            ("publish_material", ids["material"]),
+        ):
+            audit = conn.scalar(
+                select(AuditEvent.result_summary).where(
+                    AuditEvent.action == action,
+                    AuditEvent.result_summary["id"].astext == str(key),
+                )
+            )
+            assert audit == {"id": str(key), "after": "published"}
+
+
+def test_concurrent_audit_roles_extend_the_same_head(database):
+    _, engine, owner = database
+    barrier = Barrier(2)
+
+    def append(role):
+        with engine(role).begin() as conn:
+            conn.execute(text("SELECT set_config('rubrica.actor_kind', 'system', true)"))
+            barrier.wait(timeout=5)
+            conn.execute(
+                insert(AuditEvent.__table__)
+                .inline()
+                .values(
+                    actor_kind="system",
+                    actor_id=role,
+                    action="concurrent_append",
+                    args_redacted={},
+                    decision="allowed",
+                    result_summary={},
+                )
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(append, ("rubrica_fetch", "rubrica_ingest")))
+
+    with owner.connect() as conn:
+        events = conn.execute(
+            text("""
+            SELECT actor_id, prev_hash, hash, ts FROM audit_log
+            WHERE action = 'concurrent_append' ORDER BY ts
+        """)
+        ).all()
+        head = conn.scalar(text("SELECT hash FROM audit_head"))
+    assert {row.actor_id for row in events} == {"rubrica_fetch", "rubrica_ingest"}
+    assert events[0].ts < events[1].ts
+    assert events[0].hash == events[1].prev_hash and events[1].hash == head
