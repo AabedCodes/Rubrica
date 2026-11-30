@@ -6,9 +6,10 @@
  */
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
+import { fileUrlToPath } from "./paths";
 
-// frontend/, without needing @types/node for fileURLToPath.
-const cwd = decodeURIComponent(new URL("../..", import.meta.url).pathname);
+// frontend/. fileUrlToPath also handles Windows drive letters (E's #17 review).
+const cwd = fileUrlToPath(new URL("../..", import.meta.url));
 const eslint = new ESLint({ cwd });
 
 async function restrictedSyntaxErrors(code: string, filePath = "src/sample.tsx"): Promise<number> {

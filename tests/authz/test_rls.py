@@ -149,18 +149,13 @@ def test_mcp_as_student_with_wrong_course_still_sees_only_own_grades(rubrica_db)
     assert w.ids["g_carol_a3_released"] not in visible
 
 
-# FINDING-B4-01 (28 Nov): rubrica_mcp policies scope rows to the token's course
-# (`course_id = rubrica.course_id`) but don't check that the user is enrolled
-# in that course (the `_member()` helper in 0003 is unused there). The token
-# minting in the web app is then the only check; C31 says to re-check at the
-# resource. strict xfail: when D adds the enrollment check these XPASS and
-# fail, so the marker gets removed and the tests become ordinary guards.
-ENROLLMENT_GAP = pytest.mark.xfail(
-    strict=True, reason="FINDING-B4-01: MCP RLS doesn't check enrollment (owner D)"
-)
+# FINDING-B4-01 (found 28 Nov, fixed 1 Dec in migration 0007): rubrica_mcp
+# policies scoped rows to the token's course but didn't check that the user is
+# enrolled in it, so token minting was the only check. 0007 adds a restrictive
+# `mcp_delegate_membership` policy (public.context_course_member()). These two
+# tests were strict xfail until then; they now guard the fix.
 
 
-@ENROLLMENT_GAP
 def test_mcp_student_not_enrolled_in_token_course_sees_none_of_its_assignments(rubrica_db):
     w = rubrica_db
     with w.as_role("rubrica_mcp", ctx_student(w, "alice", "course2")) as db:
@@ -168,7 +163,6 @@ def test_mcp_student_not_enrolled_in_token_course_sees_none_of_its_assignments(r
     assert w.ids["a3"] not in assignments
 
 
-@ENROLLMENT_GAP
 def test_mcp_instructor_not_enrolled_in_token_course_sees_none_of_its_grades_or_keys(rubrica_db):
     w = rubrica_db
     with w.as_role("rubrica_mcp", ctx_instructor(w, "instructor1", "course2")) as db:

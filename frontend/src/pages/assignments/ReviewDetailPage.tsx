@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { ExtractedTextView } from "../../components/ExtractedTextView";
 import { FLAG_EXPLANATIONS, FLAG_LABELS } from "../../components/GradeBits";
+import { MarkedText } from "../../components/MarkedText";
 import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { gradingRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -172,7 +173,9 @@ function ReviewDetail({ detail, text, onApproved }: { detail: ProposedGradeDetai
                         <ul className="quotes">
                           {c.quotes.map((q, i) => (
                             <li key={i}>
-                              <q>{q.text}</q>
+                              <q>
+                                <MarkedText text={q.text} />
+                              </q>
                               {!q.found && <span className="badge badge-flag"> {FLAG_LABELS.quote_not_found}</span>}
                             </li>
                           ))}
@@ -205,9 +208,13 @@ function ReviewDetail({ detail, text, onApproved }: { detail: ProposedGradeDetai
                 <tr key={i} className={c.verdict === "supports" ? undefined : "row-flagged"}>
                   {/* Student-supplied URL shown as text, never as a clickable link. */}
                   <td>
-                    <code>{c.url}</code>
+                    <code>
+                      <MarkedText text={c.url} />
+                    </code>
                   </td>
-                  <td>{c.claim}</td>
+                  <td>
+                    <MarkedText text={c.claim} />
+                  </td>
                   <td>{VERDICT_LABELS[c.verdict]}</td>
                 </tr>
               ))}

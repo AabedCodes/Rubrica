@@ -40,3 +40,26 @@ loopback with an empty `rubrica` database and a local `rubrica_owner` login.
 Run `uv run --project backend --frozen pytest tests/authz/test_d1_database.py`
 from the repository root. The fixture applies and rolls back the schema and
 uses temporary database roles.
+
+
+## Platform roles and audit verification
+
+Session lookups, creation and timestamp updates use the web role in system
+context. The web role mints and revokes tokens in system context. The MCP role
+looks up hashed tokens in system context before opening the actor-scoped
+transaction. The grading role can revoke only tokens for its current run and
+course. Delegate course access is checked against the enrollment and actor
+role at the database. A monitor can insert alerts using the web system context.
+Course members can read their course controls. Instructor writes still require
+the app's re-authentication check.
+
+Audit inserts omit `prev_hash` and `hash`. The database trigger serializes
+updates to an owner-only head row. It assigns strictly increasing timestamps
+to new events and replaces any supplied hash fields. To verify the chain,
+order events by `ts, id`, start with 64 ASCII zeros and recompute each digest.
+The exact input is the prior hash string followed by the PostgreSQL
+`(to_jsonb(event) - 'prev_hash' - 'hash')::text` representation in UTC, encoded
+as UTF-8. The digest is lowercase hexadecimal SHA-256.
+`public.audit_event_hash(prior, event)` exposes the same calculation. Compare
+the final hash against `audit_head.hash` using one consistent database snapshot.
+The migration rebuilds old hash fields in `ts, id` order and keeps the event fields.

@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+from hashlib import sha256
 from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,7 +13,7 @@ from sqlalchemy import insert, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.db import SessionContext, session
-from backend.db.models import WebSnapshot
+from backend.db.models import AuditEvent, WebSnapshot
 from backend.fetcher.transport import fetch_citation
 
 _ROLE = "rubrica_fetch"
@@ -46,6 +47,23 @@ def record_citation(url: str, submission: UUID, context: SessionContext) -> dict
                 sha256=result.body_hash,
                 text=result.text,
                 status=status,
+            )
+        )
+        db.execute(
+            insert(AuditEvent.__table__)
+            .inline()
+            .values(
+                actor_kind="agent",
+                actor_id="grading-agent",
+                on_behalf_of=context.run_id,
+                course_id=context.course_id,
+                action="citation_fetch",
+                args_redacted={
+                    "url": {"length": len(url), "sha256": sha256(url.encode("utf-8")).hexdigest()},
+                },
+                decision="allowed" if status == "fetched" else "denied",
+                reason_code=result.reason,
+                result_summary={"snapshot_id": str(snapshot)},
             )
         )
     if result.reason:
