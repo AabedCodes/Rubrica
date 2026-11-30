@@ -12,7 +12,26 @@ import type {
   PutAnswerKeyRequest,
   PutRubricRequest,
 } from "./types/content";
-import type { ApproveRequest, ApproveResponse, ProposedGradeRow, StartRunResponse } from "./types/grading";
+import type { ApproveRequest, ApproveResponse, ExtractedText, ProposedGradeDetail, ProposedGradeRow, StartRunResponse } from "./types/grading";
+import type {
+  AppealRow,
+  AuditResponse,
+  CourseControls,
+  DecideRequest,
+  Draft,
+  GradeChangeProposal,
+  ManualQueueItem,
+  ResolveRequest,
+} from "./types/oversight";
+import type {
+  AppealRequest,
+  BlogComment,
+  BlogPost,
+  ChatRequest,
+  ChatResponse,
+  Material,
+  MaterialText,
+} from "./types/student";
 
 const enc = encodeURIComponent;
 
@@ -39,7 +58,57 @@ export function gradingRoutes(api: ApiClient) {
   return {
     startRun: (assignmentId: string) => api.post<StartRunResponse>(`/assignments/${enc(assignmentId)}/grading-runs`),
     proposedGrades: (assignmentId: string) => api.get<ProposedGradeRow[]>(`/assignments/${enc(assignmentId)}/proposed-grades`),
+    /** ASSUMED route (A5). */
+    proposedGrade: (id: string) => api.get<ProposedGradeDetail>(`/proposed-grades/${enc(id)}`),
+    /** §10, instructor only: exactly the text the grader read (C36). */
+    extractedText: (submissionId: string) => api.get<ExtractedText>(`/submissions/${enc(submissionId)}/extracted-text`),
     /** Re-auth (C28). */
     approve: (body: ApproveRequest) => api.post<ApproveResponse>("/proposed-grades/approve", body),
+  };
+}
+
+/** A7: appeals, proposals, drafts, manual queue, audit and course controls. */
+export function oversightRoutes(api: ApiClient) {
+  return {
+    appeals: (courseId: string) => api.get<AppealRow[]>(`/courses/${enc(courseId)}/appeals`),
+    proposal: (id: string) => api.get<GradeChangeProposal>(`/grade-change-proposals/${enc(id)}`),
+    /** Re-auth (C28). */
+    decide: (id: string, body: DecideRequest) => api.post<GradeChangeProposal>(`/grade-change-proposals/${enc(id)}/decide`, body),
+    /** ASSUMED route. */
+    drafts: (courseId: string) => api.get<Draft[]>(`/courses/${enc(courseId)}/drafts`),
+    draft: (id: string) => api.get<Draft>(`/drafts/${enc(id)}`),
+    /** Re-auth for answer keys (§10). */
+    acceptDraft: (id: string) => api.post<Draft>(`/drafts/${enc(id)}/accept`),
+    /** ASSUMED route. */
+    rejectDraft: (id: string) => api.post<Draft>(`/drafts/${enc(id)}/reject`),
+    manualQueue: (courseId: string) => api.get<ManualQueueItem[]>(`/courses/${enc(courseId)}/manual-queue`),
+    resolve: (id: string, body: ResolveRequest) => api.post<ManualQueueItem>(`/manual-queue/${enc(id)}/resolve`, body),
+    audit: (courseId: string) => api.get<AuditResponse>(`/courses/${enc(courseId)}/audit`),
+    /** ASSUMED route. */
+    controls: (courseId: string) => api.get<CourseControls>(`/courses/${enc(courseId)}/controls`),
+    /** Re-auth (C28, C30). */
+    pause: (courseId: string, reason: string) => api.post<CourseControls>(`/courses/${enc(courseId)}/pause`, { reason }),
+    resume: (courseId: string) => api.post<CourseControls>(`/courses/${enc(courseId)}/resume`),
+  };
+}
+
+/** A6: chat, appeals, blog and materials. */
+export function studentRoutes(api: ApiClient) {
+  return {
+    chat: (courseId: string, body: ChatRequest) => api.post<ChatResponse>(`/courses/${enc(courseId)}/chat`, body),
+    /** ASSUMED route. */
+    openAppeal: (submissionId: string, body: AppealRequest) => api.post<{ appeal_id: string }>(`/submissions/${enc(submissionId)}/appeals`, body),
+    blogPosts: (courseId: string) => api.get<BlogPost[]>(`/courses/${enc(courseId)}/blog/posts`),
+    createPost: (courseId: string, body: string) => api.post<BlogPost>(`/courses/${enc(courseId)}/blog/posts`, { body }),
+    comment: (postId: string, body: string) => api.post<BlogComment>(`/posts/${enc(postId)}/comments`, { body }),
+    deletePost: (postId: string) => api.delete<void>(`/posts/${enc(postId)}`),
+    deleteComment: (commentId: string) => api.delete<void>(`/comments/${enc(commentId)}`),
+    /** ASSUMED route. */
+    materials: (courseId: string) => api.get<Material[]>(`/courses/${enc(courseId)}/materials`),
+    uploadMaterial: (courseId: string, form: FormData) => api.postForm<Material>(`/courses/${enc(courseId)}/materials`, form),
+    /** ASSUMED route. */
+    materialText: (id: string) => api.get<MaterialText>(`/materials/${enc(id)}/extracted-text`),
+    /** Re-auth (C04, C28). */
+    publishMaterial: (id: string) => api.post<Material>(`/materials/${enc(id)}/publish`),
   };
 }

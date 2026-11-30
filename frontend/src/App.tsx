@@ -11,15 +11,41 @@ import { AssignmentListPage } from "./pages/assignments/AssignmentListPage";
 import { AssignmentPage } from "./pages/assignments/AssignmentPage";
 import { MyGradesPage } from "./pages/assignments/MyGradesPage";
 import { NewAssignmentPage } from "./pages/assignments/NewAssignmentPage";
+import { ReviewDetailPage } from "./pages/assignments/ReviewDetailPage";
 import { ReviewListPage } from "./pages/assignments/ReviewListPage";
 import { LoginPage } from "./pages/LoginPage";
+import { AppealsPage } from "./pages/oversight/AppealsPage";
+import { AuditPage } from "./pages/oversight/AuditPage";
+import { CourseSettingsPage } from "./pages/oversight/CourseSettingsPage";
+import { DraftConfirmPage, DraftsPage } from "./pages/oversight/DraftPages";
+import { ManualItemPage, ManualQueuePage } from "./pages/oversight/ManualQueuePages";
+import { ProposalConfirmPage } from "./pages/oversight/ProposalConfirmPage";
+import { BlogPage } from "./pages/student/BlogPage";
+import { ChatPage } from "./pages/student/ChatPage";
+import { MaterialPage, MaterialsPage } from "./pages/student/MaterialsPages";
 import { TotpPage } from "./pages/TotpPage";
 
 /** Screens that are built; the rest show a placeholder naming their task. */
 const SCREEN_ELEMENTS: Partial<Record<string, ReactNode>> = {
   assignments: <AssignmentListPage />,
   grades: <MyGradesPage />,
+  appeals: <AppealsPage />,
+  drafts: <DraftsPage />,
+  "manual-queue": <ManualQueuePage />,
+  audit: <AuditPage />,
+  settings: <CourseSettingsPage />,
+  chat: <ChatPage />,
+  blog: <BlogPage />,
+  materials: <MaterialsPage />,
 };
+
+/** A7 detail screens (instructor only). */
+const INSTRUCTOR_DETAIL_ROUTES: [string, ReactNode][] = [
+  ["courses/:courseId/proposals/:proposalId", <ProposalConfirmPage />],
+  ["courses/:courseId/drafts/:draftId", <DraftConfirmPage />],
+  ["courses/:courseId/manual-queue/:queueId", <ManualItemPage />],
+  ["courses/:courseId/materials/:materialId", <MaterialPage />],
+];
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { state } = useAuth();
@@ -79,10 +105,13 @@ export function AppRoutes({ mockMode = false }: { mockMode?: boolean }) {
           path="courses/:courseId/assignments/:assignmentId/review/:proposedGradeId"
           element={
             <RequireRole roles={["instructor"]}>
-              <PlaceholderPage screen={{ path: "review", label: "Review a proposed grade", roles: ["instructor"], task: "A5" }} />
+              <ReviewDetailPage />
             </RequireRole>
           }
         />
+        {INSTRUCTOR_DETAIL_ROUTES.map(([path, element]) => (
+          <Route key={path} path={path} element={<RequireRole roles={["instructor"]}>{element}</RequireRole>} />
+        ))}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
