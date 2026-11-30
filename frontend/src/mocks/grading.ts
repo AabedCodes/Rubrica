@@ -330,6 +330,12 @@ export const gradingHandler: MockHandler = (req, ctx) => {
       if (!g || g.status !== "pending" || !visibleAssignment(ctx, g.assignment_id)) return error(404, "not_found");
     }
     const valid = grades as MockProposedGrade[];
+    // C36, enforced server-side (E's #17 review): a flagged grade may only be approved
+    // on its own, from its detail view. A bulk request that contains one is refused whole.
+    if (valid.length > 1) {
+      const out = outliers(ctx.world, valid[0]!.assignment_id);
+      if (valid.some((g) => flagsWithOutlier(g, out).length > 0)) return error(400, "invalid_request");
+    }
     const changes = parseScoreChanges(ctx, body.score_changes, valid);
     // A score outside 0..max or off the 0.5 grid (E_RANGE in MCP terms, §5) rejects the whole request.
     if (!changes) return error(400, "invalid_request");
