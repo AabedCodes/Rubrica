@@ -42,7 +42,7 @@ export default defineConfig(({ command, mode }) => {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
       // e2e/ holds Playwright browser tests, run with `npm run e2e`, not Vitest.
-      exclude: [...configDefaults.exclude, "e2e/**"],
+      exclude: [...configDefaults.exclude, "e2e/**", "e2e-verification/**"],
       restoreMocks: true,
     },
   };
