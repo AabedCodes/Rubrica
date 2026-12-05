@@ -253,7 +253,7 @@ services:
   # ------------------------------------------------------------ E5 Mailpit
   mailpit:
     <<: *hardened
-    build:
+    build:                        # pinned Mailpit v1.34.1 + Alpine security updates (E12)
       context: .
       dockerfile: mailpit.Dockerfile
     user: "65534:65534"

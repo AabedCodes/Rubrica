@@ -2,7 +2,8 @@
 """Verification coverage check (B8).
 
 Usage: python scripts/check_coverage.py [--results build/verification/results.json]
-                                        [--enforce-from 2026-12-04] [--out PATH]
+                                        [--enforce-from 2026-12-04] [--report-only]
+                                        [--out PATH]
 
 Fails (exit 1) when:
   - a Critical or High threat in docs/threat-model/threats.csv has no
@@ -13,6 +14,10 @@ Fails (exit 1) when:
 Before --enforce-from (default: Fri 4 Dec 2026, the feature freeze), gaps are
 reported but the exit code is 0, so CI shows the list without blocking work.
 Metadata errors (unknown threat/control) always fail.
+
+--report-only never fails on gaps. CI passes it on pull requests: the missing
+tests arrive through PRs, so blocking PRs on gaps would block the fixes too
+(5 Dec). Pushes to main still enforce, so main shows red until coverage is met.
 
 The owner of each missing test is read from the "Verification tests" lists in
 docs/plan/<letter>-*.md, so the output says who to chase.
@@ -136,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--results", type=Path, help="results.json: require a passing test")
     ap.add_argument("--enforce-from", type=date.fromisoformat, default=FREEZE)
     ap.add_argument("--today", type=date.fromisoformat, default=date.today())
+    ap.add_argument("--report-only", action="store_true", help="never fail on gaps (PRs)")
     ap.add_argument("--out", type=Path, help="also write the table as Markdown here")
     args = ap.parse_args(argv)
 
@@ -149,8 +155,13 @@ def main(argv: list[str] | None = None) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(report, encoding="utf-8")
 
-    enforcing = args.today >= args.enforce_from
-    state = "enforced" if enforcing else f"report only until {args.enforce_from}"
+    enforcing = args.today >= args.enforce_from and not args.report_only
+    if args.report_only:
+        state = "report only (pull request)"
+    elif enforcing:
+        state = "enforced"
+    else:
+        state = f"report only until {args.enforce_from}"
     print(
         f"check_coverage: {len(registry)} verification tests, {len(gaps)} required threats "
         f"without a {mode} test ({state})"
