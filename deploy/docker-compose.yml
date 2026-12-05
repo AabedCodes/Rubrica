@@ -174,7 +174,7 @@ services:
   # ------------------------------------------------------------ 6 MCP server
   mcp-server:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "mcp-server"]  # placeholder
+    command: ["python", "-m", "backend.mcp_server.app"]
     networks: [internal]
     environment:
       <<: *backend-env
