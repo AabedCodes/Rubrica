@@ -1,16 +1,16 @@
 # Code owners (docs/plan/E-platform-devsecops-engineer.md, E1).
 # Later rules win. Every PR also needs one approving review from any member.
 #
-# Known handles: A = @JoudyElGayar, E = @AabedCodes. The other roles still need
-# their GitHub handles filled in; until then those paths fall back to the
-# default rule.
-# TODO(team): replace each <B>/<C>/<D> placeholder line with the real handle
-# and uncomment it.
+# Known handles: A = @JoudyElGayar, B = @omaaryouussef, C = @NourElghaly,
+# E = @AabedCodes. D still needs a GitHub handle; until then D's paths fall
+# back to the default rule.
+# TODO(team): replace each <D> placeholder line with the real handle and
+# uncomment it.
 
 *                                        @omaaryouussef @JoudyElGayar @AabedCodes
 
-/01-interfaces.md                        @AabedCodes
-# /01-interfaces.md                      @<B> @<C> @<D> @AabedCodes
+/01-interfaces.md                        @omaaryouussef @NourElghaly @AabedCodes
+# /01-interfaces.md                      @omaaryouussef @NourElghaly @<D> @AabedCodes
 
 /deploy/                                 @AabedCodes
 /.github/                                @AabedCodes
@@ -27,11 +27,21 @@
 /docs/system-card.md                     @JoudyElGayar
 /docs/disclosure.md                      @JoudyElGayar
 
-# /backend/mcp_server/                   @<C>
-# /prompts/                              @<C>
-# /tests/unit/snapshots/mcp_tools.json   @<C> @<B>
+# Person B (docs/plan/B-security-architect.md): verification framework,
+# authorization and RLS tests, threat-model revision.
+/tests/verification/                     @omaaryouussef
+/tests/authz/                            @omaaryouussef
+/docs/threat-model/                      @omaaryouussef
+
+# Person C (docs/plan/C-agent-llm-engineer.md): model adapter, agents,
+# MCP server and prompts. The tool snapshot needs C and B (C17).
+/backend/llm/                            @NourElghaly
+/backend/agents/                         @NourElghaly
+/backend/mcp_server/                     @NourElghaly
+/prompts/                                @NourElghaly
+/tests/unit/snapshots/mcp_tools.json     @NourElghaly @omaaryouussef
+
 # /backend/db/                           @<D>
 
-/CLAUDE.md                               @AabedCodes
-/.claude/                                @AabedCodes
-# /CLAUDE.md  /.claude/                  @AabedCodes @<B>
+/CLAUDE.md                               @AabedCodes @omaaryouussef
+/.claude/                                @AabedCodes @omaaryouussef
