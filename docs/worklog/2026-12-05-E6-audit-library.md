@@ -2,7 +2,7 @@
 
 - **Author:** B (@omaaryouussef); E6 was reassigned from E to Omar on 30 Nov
 - **Date finished:** 2026-12-05
-- **PR / commits:** PR not opened yet; branch `B/E6-audit-library` (from `main` at `17e5928`)
+- **PR / commits:** #49, b1f0e44; branch `B/E6-audit-library` (from `main` at `17e5928`)
 - **Threats / controls:** C11 (audit evidence), T-32 (verifier tests), C31 (runtime roles stay insert-only); D6 audit log
 - **Feeds report sections:** §2 (C11 row), §3 (T-32 evidence), §6 (audit chain checks), §7 (audit-trail design, with A and C)
 - **AI assistance:** Claude Code (desktop app, Claude Opus 5.5) wrote the library, the script, the tests, the `01-interfaces.md` §8 text and this entry, from a plan B approved. Every line still needs a human review (policy §5).
