@@ -91,10 +91,11 @@ jobs:
         run: npm audit --audit-level=high
 
   db-tests:
-    # RLS (B4), D1 database tests and verification tests (B1) against a real
-    # PostgreSQL. Before this job they skipped in CI.
+    # RLS (B4), D1 database tests, DB unit tests (E5, E6) and verification
+    # tests (B1, incl. A8's browser layer) against a real PostgreSQL. Before
+    # this job they skipped in CI.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
@@ -120,9 +121,24 @@ jobs:
           enable-cache: false
       - name: Install (hash-locked)
         run: uv sync --project backend --frozen
-      - name: RLS, database and verification tests
+      # A8: the T-09/T-10 browser-layer tests drive Playwright from pytest
+      # (tests/support/browser_layer.py) and skip without Node, the front end's
+      # packages or a browser. Same install as the frontend job (lockfile only,
+      # install scripts off); Chromium comes from the pinned @playwright/test.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Front-end packages (lockfile only, install scripts off)
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Playwright Chromium (version pinned by frontend/package-lock.json)
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chromium
+      # tests/unit too: its DB tests (E5 capability tokens, E6 audit library)
+      # skip in the `test` job, which has no database. -rs lists any skips.
+      - name: Unit, RLS, database and verification tests
         run: >-
-          uv run --project backend --frozen pytest tests/authz tests/verification -rxX
+          uv run --project backend --frozen pytest tests/unit tests/authz tests/verification -rsxX
           --verification-results=build/verification/results.json
       - name: Verification report
         if: always()
