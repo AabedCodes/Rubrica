@@ -48,6 +48,13 @@ def test_enforcement_date(monkeypatch):
     monkeypatch.setattr(cc, "load_registry", lambda: [meta("T-23")])
     assert cc.main(["--today", "2026-12-03"]) == 0  # gaps reported, not enforced
     assert cc.main(["--today", "2026-12-04"]) == 1  # freeze: T-01 missing fails
+    assert cc.main(["--today", "2026-12-04", "--report-only"]) == 0  # pull requests
+
+
+def test_report_only_still_fails_on_metadata_errors(monkeypatch):
+    monkeypatch.setattr(cc, "load_threats", lambda: THREATS)
+    monkeypatch.setattr(cc, "load_registry", lambda: [meta("T-99")])
+    assert cc.main(["--report-only"]) == 1
 
 
 def test_registered_ids_exist_in_the_real_register():
