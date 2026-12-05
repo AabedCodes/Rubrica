@@ -43,13 +43,16 @@ None.
 - `make lint` → `All checks passed!`, `97 files already formatted` (front-end lint skipped: no `npm ci`).
 - `make test` → `98 passed, 61 skipped` (skips need the disposable test database or `npm ci`).
 - `make secrets` → created the secret files (names only printed; never read).
-- `make up` / `make down` → see below.
+- `make up` → first run failed: `edge` could not bind `127.0.0.1:8080` because other software holds the ports on this machine (`AgentService.exe`, a Windows service, on 8080; another project's `su-mailpit` container on 8025). With `WEB_PORT=18080 MAILPIT_UI_PORT=18025 make up`: **15 of 15 services healthy** (the plan said 14; `web-dns` was added since). No file changed: the compose file already reads both variables.
+- `make down` → clean, networks removed.
 
 ## Open items
 
 - **B and C:** comment `/claim` on issues #3 (B) and #4 (C); PR #7, which runs the claims workflow, is merged.
 - **B:** run the `.env` half of the deny test and update the rows.
-- **C:** set C's own git identity before C's first commit on this shared machine (the default identity is B's).
+- **Shared-machine identity:** done. A repo-local `includeIf "onbranch:C/**"` maps `C/` branches to Nour's git identity; every other branch keeps Omar's.
+- **README / E:** the setup docs could mention `WEB_PORT` and `MAILPIT_UI_PORT` for machines where 8080 or 8025 is taken.
+- **B and C:** the pre-commit hooks (gitleaks) aren't installed on this machine, so local commits aren't scanned; CI still scans them.
 - **For E:**
   - decide whether `/backend/identity/` should add B now that E4–E6 are B's;
   - the auto-mode classifier blocked one setup command that read the user PATH from the registry: no deny rule fired, but it shows the classifier acting as an extra guard rail;
