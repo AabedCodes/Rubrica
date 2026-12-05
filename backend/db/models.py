@@ -266,6 +266,8 @@ class ProposedGrade(Identified, Base):
     approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     approved_at: Mapped[datetime | None]
     released_at: Mapped[datetime | None]
+    released_scores: Mapped[dict | None]
+    notification_sent_at: Mapped[datetime | None]
 
 
 class WebSnapshot(Identified, Base):
