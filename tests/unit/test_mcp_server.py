@@ -6,14 +6,14 @@ the pepper is a fake CANARY-T19 value. Argument canaries use CANARY-C33-xxxx mar
 """
 
 import json
-from datetime import timedelta
-from decimal import Decimal
+from contextlib import ExitStack
 from uuid import uuid4
 
 import pytest
 
 from backend.identity import tokens
 from backend.mcp_server import tools, wrapper
+from tests.support import mcp as support
 
 FAKE_PEPPER = b"CANARY-T19-c2b9"
 CANARY = "CANARY-C33-5e1d"
@@ -46,25 +46,8 @@ def test_c32_registered_tools_match_the_grading_run_scope():
 # --- on the disposable database --------------------------------------------------------
 
 
-def _ctx(world, kind="grading_run", **kw):
-    """Mint as the web app would, then verify as the MCP server would."""
-    from backend.db import SessionContext
-
-    ids = world.ids
-    if kind == "grading_run":
-        args = {
-            "course_id": ids["course1"],
-            "run_id": ids["run1"],
-            "assignment_id": ids["a1"],
-            "ttl": timedelta(minutes=30),
-        }
-    else:
-        subject = ids["alice"] if kind == "student_delegate" else ids["instructor1"]
-        args = {"course_id": ids["course1"], "subject_id": subject}
-    args.update(kw)
-    with world.as_role("rubrica_web", SessionContext("system", course_id=args["course_id"])) as db:
-        raw = tokens.mint(db, kind, **args)
-    return raw
+_ctx = support.mint  # mint as the web app would
+_audit_rows = support.audit_rows
 
 
 @pytest.fixture
@@ -90,82 +73,9 @@ def mcp(rubrica_db, monkeypatch):
 
 @pytest.fixture
 def graded_pair(rubrica_db):
-    """A fresh a1 submission with two validated results in run1; removed afterwards."""
-    from sqlalchemy import delete, insert
-
-    from backend.db.models import (
-        Enrollment,
-        GradingResult,
-        ManualQueueItem,
-        ProposedGrade,
-        Submission,
-        User,
-    )
-
-    ids = rubrica_db.ids
-    student, sub, r1, r2 = uuid4(), uuid4(), uuid4(), uuid4()
-    crit = str(ids["criterion_a1"])
-
-    def result(rid, attempt, score):
-        return {
-            "id": rid,
-            "run_id": ids["run1"],
-            "submission_id": sub,
-            "attempt": attempt,
-            "scores": {crit: score},
-            "total": Decimal(score),
-            "model_id": "fake",
-            "prompt_version": "test",
-            "validator_status": "accepted",
-        }
-
-    def make(score1=3, score2=3):
-        with rubrica_db.owner.begin() as conn:
-            conn.execute(
-                insert(User).values(
-                    id=student,
-                    email=f"s-{student.hex[:8]}@example.edu",
-                    display_name="Synthetic student",
-                    role="student",
-                    password_hash="!",
-                )
-            )
-            conn.execute(
-                insert(Enrollment).values(course_id=ids["course1"], user_id=student, role="student")
-            )
-            conn.execute(
-                insert(Submission).values(
-                    id=sub,
-                    assignment_id=ids["a1"],
-                    student_id=student,
-                    body_text="Synthetic answer",
-                    sha256="test",
-                )
-            )
-            conn.execute(insert(GradingResult), [result(r1, 1, score1), result(r2, 2, score2)])
-        return sub, r1, r2
-
-    yield make
-    with rubrica_db.owner.begin() as conn:
-        conn.execute(delete(ProposedGrade).where(ProposedGrade.submission_id == sub))
-        conn.execute(delete(ManualQueueItem).where(ManualQueueItem.submission_id == sub))
-        conn.execute(delete(GradingResult).where(GradingResult.submission_id == sub))
-        conn.execute(delete(Submission).where(Submission.id == sub))
-        conn.execute(delete(Enrollment).where(Enrollment.user_id == student))
-        conn.execute(delete(User).where(User.id == student))
-
-
-def _audit_rows(world, action):
-    from sqlalchemy import text
-
-    with world.owner.connect() as conn:
-        return conn.execute(
-            text(
-                "SELECT decision, reason_code, args_redacted::text, result_summary::text, "
-                "actor_id, course_id FROM audit_log WHERE action = :a ORDER BY ts DESC"
-            ),
-            {"a": action},
-        ).all()
+    """graded_pair(score1, score2) -> (submission, result1, result2); removed afterwards."""
+    with ExitStack() as stack:
+        yield lambda s1=3, s2=3: stack.enter_context(support.graded_submission(rubrica_db, s1, s2))
 
 
 def test_c2_list_run_submissions_returns_only_this_runs_assignment(mcp):
