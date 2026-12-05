@@ -2,7 +2,7 @@
 
 - **Author:** B (@omaaryouussef); E5 was reassigned from E to Omar on 30 Nov
 - **Date finished:** 2026-12-05
-- **PR / commits:** PR not opened yet; branch `B/E5-capability-tokens`, stacked on `B/E6-audit-library` (mint and revoke are audited with E6's `append()`)
+- **PR / commits:** #50, 43ac19d; branch `B/E5-capability-tokens`, stacked on `B/E6-audit-library` (mint and revoke are audited with E6's `append()`)
 - **Threats / controls:** C32 (token rules), C21 (identity from the token), C30 (pause and kill switch refuse tokens), C31 (each step runs as its own DB role); R6; TB-8; supports B5 (token-scope suite), T-05, T-06
 - **Feeds report sections:** §2 (C32, C21 rows), §3 (evidence), §5/§6 (identity table, revocation on pause), §7 (identities in the audit trail)
 - **AI assistance:** Claude Code (desktop app, Claude Opus 5.5) wrote the library, the tests and this entry, from a plan B approved. Every line still needs a human review (policy §5).
