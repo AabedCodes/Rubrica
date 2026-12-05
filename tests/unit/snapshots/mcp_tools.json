@@ -1,0 +1,67 @@
+[
+  {
+    "description": "List the IDs of the submissions in this grading run. Takes no arguments. Returns {submission_ids: [uuid, ...]}.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "ListRunSubmissionsArgs",
+      "type": "object"
+    },
+    "name": "list_run_submissions"
+  },
+  {
+    "description": "Send a submission to the instructor's manual grading queue instead of proposing a grade. reason_code is one of: validator_rejected, step_limit, budget_exceeded, grader_error, paused. Returns {queue_id: uuid}.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "reason_code": {
+          "enum": [
+            "validator_rejected",
+            "step_limit",
+            "budget_exceeded",
+            "grader_error",
+            "paused"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "submission_id": {
+          "format": "uuid",
+          "title": "Submission Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "submission_id",
+        "reason_code"
+      ],
+      "title": "SendToManualQueueArgs",
+      "type": "object"
+    },
+    "name": "send_to_manual_queue"
+  },
+  {
+    "description": "Store a pending proposed grade for one submission from its two validated grading results. Pass the two result IDs that grade_submission returned (attempts 1 and 2). The score is taken from the stored results; it cannot be set here. Returns {proposed_grade_id: uuid}.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "result_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Result Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "result_ids"
+      ],
+      "title": "StoreProposedGradeArgs",
+      "type": "object"
+    },
+    "name": "store_proposed_grade"
+  }
+]
