@@ -2,7 +2,7 @@
 
 - **Author:** C (@NourElghaly)
 - **Date finished:** 2026-12-05
-- **PR / commits:** #<n>, stacked on E5 (`B/E5-capability-tokens`) and E6
+- **PR / commits:** #51, 302722f; stacked on E5 (#50, `B/E5-capability-tokens`) and E6 (#49)
 - **Threats / controls:** T-12, T-04 (tool descriptions), T-05, T-06, T-16 (dependency admission); C17, C21, C30, C32, C33, C34; TB-8; process 6, D1, D6, D11
 - **Feeds report sections:** §2 (architecture: process 6 and TB-8), §3 (verification evidence for T-12, C33, C34), §5/§6 (agent identity and tool access), §8 (open items)
 - **AI assistance:** Claude Code desktop app, Claude Opus 5.5: all code, tests, snapshot and this entry, from a plan C approved. The dependency decisions (pinning older transitive versions, accepting the httpx2 name-similarity flag) were made by the humans.
