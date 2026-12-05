@@ -11,7 +11,7 @@ from backend.db.models import Assignment, AuditEvent, Material, MaterialChunk
 _ROLE = "rubrica_release"
 
 
-def _require_fresh(db: Session, session_id: UUID) -> None:
+def require_fresh_session(db: Session, session_id: UUID) -> None:
     if not db.scalar(text("SELECT public.release_session_is_fresh(:id)"), {"id": session_id}):
         raise PermissionError("Instructor re-authentication required")
 
@@ -36,7 +36,7 @@ def _audit_publication(
 
 def publish_assignment(context: SessionContext, session_id: UUID, assignment_id: UUID) -> bool:
     with session(_ROLE, context) as db:
-        _require_fresh(db, session_id)
+        require_fresh_session(db, session_id)
         if not db.scalar(
             text("SELECT public.release_assignment_has_rubric(:id)"), {"id": assignment_id}
         ):
@@ -55,7 +55,7 @@ def publish_assignment(context: SessionContext, session_id: UUID, assignment_id:
 
 def publish_material(context: SessionContext, session_id: UUID, material_id: UUID) -> bool:
     with session(_ROLE, context) as db:
-        _require_fresh(db, session_id)
+        require_fresh_session(db, session_id)
         material, chunks = Material.__table__, MaterialChunk.__table__
         indexed = db.scalar(select(chunks.c.id).where(chunks.c.material_id == material_id).limit(1))
         if indexed is None:

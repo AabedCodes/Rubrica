@@ -49,6 +49,8 @@ from backend.fetcher.transport import FetchResult
 from backend.ingestion.index_blog import index_blog
 from backend.ingestion.index_material import index_material
 from backend.ingestion.worker import claim_job, finish_job
+from backend.release.grades import release_grades
+from backend.release.notifications import release_and_notify
 from backend.release.publication import publish_assignment, publish_material
 from backend.retrieval.search import search_for_agent, search_for_grading
 
@@ -132,8 +134,14 @@ def _seed(conn):
             model_id="fake",
             prompt_version="test",
             validator_status="accepted",
+            scores={str(criterion): 0.5 if attempt == 1 else 1.0},
         )
-        for submission, attempt in [(submissions[0], 1), (submissions[0], 2), (submissions[1], 1)]
+        for submission, attempt in [
+            (submissions[0], 1),
+            (submissions[0], 2),
+            (submissions[1], 1),
+            (submissions[1], 2),
+        ]
     ]
     released = add(
         ProposedGrade,
@@ -308,7 +316,7 @@ def test_grading_run_is_scoped_to_its_assignment(database, monkeypatch):
 
 
 def test_only_release_role_can_publish_an_approved_grade(database, monkeypatch):
-    rows, _, _ = database
+    rows, _, owner = database
     instructor = SessionContext("instructor", rows["instructor"], rows["courses"][0])
     wrong_course = SessionContext("instructor", rows["instructor"], rows["courses"][1])
     select_ids = select(ProposedGrade.id)
@@ -333,21 +341,183 @@ def test_only_release_role_can_publish_an_approved_grade(database, monkeypatch):
     assert error.value.orig.sqlstate == "42501"
 
     monkeypatch.setenv("DB_ROLE", "rubrica_release")
-    release = text("SELECT public.release_approved_grade(:grade)")
-    with session("rubrica_release", wrong_course) as db:
-        assert not db.scalar(release, {"grade": rows["pending"]})
+    approval = uuid4()
+    with owner.begin() as conn:
+        conn.execute(
+            insert(UserSession.__table__).values(
+                id=approval, user_id=rows["instructor"], reauth_at=datetime.now(UTC)
+            )
+        )
+    with pytest.raises(DBAPIError) as error, session("rubrica_release", instructor) as db:
+        db.scalar(text("SELECT public.release_approved_grade(:grade)"), {"grade": rows["pending"]})
+    assert error.value.orig.sqlstate == "42501"
+    with pytest.raises(PermissionError):
+        release_grades(wrong_course, approval, [rows["pending"]])
     with session("rubrica_release", instructor) as db:
         assert db.scalars(select_ids.where(ProposedGrade.status == "approved")).all() == [
             rows["pending"]
         ]
-        assert db.scalar(release, {"grade": rows["pending"]})
+    notifications = []
+    module = import_module("backend.release.notifications")
+
+    def send(message, *, smtp_host):
+        assert smtp_host == "mailpit"
+        notifications.append(message)
+        if len(notifications) == 1:
+            raise OSError("Synthetic SMTP outage")
+
+    monkeypatch.setattr(module, "send_grade_email", send)
+    base_url = "http://localhost:8080"
+    with pytest.raises(OSError, match="Synthetic SMTP outage"):
+        release_and_notify(instructor, approval, [rows["pending"]], base_url=base_url)
+    with owner.connect() as conn:
+        assert (
+            conn.scalar(select(ProposedGrade.status).where(ProposedGrade.id == rows["pending"]))
+            == "released"
+        )
+        assert (
+            conn.scalar(
+                select(ProposedGrade.notification_sent_at).where(
+                    ProposedGrade.id == rows["pending"]
+                )
+            )
+            is None
+        )
+
+    assert release_and_notify(instructor, approval, [rows["pending"]], base_url=base_url) == 0
+    assert release_and_notify(instructor, approval, [rows["pending"]], base_url=base_url) == 0
+    assert len(notifications) == 2
+    assert str(notifications[1]["To"]) == "student1@example.edu"
+    assert notifications[0]["Message-ID"] == notifications[1]["Message-ID"]
+    with owner.connect() as conn:
+        assert (
+            conn.scalar(
+                select(ProposedGrade.notification_sent_at).where(
+                    ProposedGrade.id == rows["pending"]
+                )
+            )
+            is not None
+        )
+    with session("rubrica_release", instructor) as db:
         assert db.scalars(select_ids).all() == []
-        assert not db.scalar(release, {"grade": rows["pending"]})
 
     monkeypatch.setenv("DB_ROLE", "rubrica_mcp")
     student = SessionContext("student", rows["students"][1], rows["courses"][0])
     with session("rubrica_mcp", student) as db:
         assert db.scalars(select_ids).all() == [rows["pending"]]
+
+
+def test_grade_release_batches_scores_and_audit_atomically(database, monkeypatch):
+    rows, _, owner = database
+    course, other_course = rows["courses"]
+    actor = rows["instructor"]
+    context = SessionContext("instructor", actor, course)
+    active, expired, grade_a, grade_b, outside = (uuid4() for _ in range(5))
+    now = datetime.now(UTC)
+    with owner.begin() as conn:
+        conn.execute(
+            insert(UserSession.__table__),
+            [
+                {"id": active, "user_id": actor, "reauth_at": now},
+                {"id": expired, "user_id": actor, "reauth_at": now - timedelta(minutes=6)},
+            ],
+        )
+        source = conn.execute(
+            select(ProposedGrade.submission_id, ProposedGrade.result_ids).where(
+                ProposedGrade.id == rows["pending"]
+            )
+        ).one()
+        first = conn.execute(
+            select(GradingResult.run_id, GradingResult.scores).where(
+                GradingResult.id == source.result_ids[0]
+            )
+        ).one()
+        criterion = UUID(next(iter(first.scores)))
+        other_submission = conn.scalar(
+            select(Submission.id)
+            .join(Assignment, Submission.assignment_id == Assignment.id)
+            .where(Assignment.course_id == other_course)
+            .limit(1)
+        )
+        if other_submission is None:
+            assignment = conn.scalar(
+                select(Assignment.id).where(Assignment.course_id == other_course).limit(1)
+            )
+            other_submission = conn.scalar(
+                insert(Submission.__table__)
+                .values(assignment_id=assignment, student_id=rows["students"][0], sha256="test")
+                .returning(Submission.id)
+            )
+        for grade_id, submission in (
+            (grade_a, source.submission_id),
+            (grade_b, source.submission_id),
+            (outside, other_submission),
+        ):
+            conn.execute(
+                insert(ProposedGrade.__table__).values(
+                    id=grade_id,
+                    submission_id=submission,
+                    result_ids=source.result_ids,
+                    approved_by=actor,
+                    approved_at=now,
+                    status="approved",
+                )
+            )
+
+    monkeypatch.setenv("DB_ROLE", "rubrica_release")
+    with pytest.raises(PermissionError):
+        release_grades(context, expired, [grade_a])
+    with pytest.raises(PermissionError):
+        release_grades(context, active, [grade_a, outside])
+    # The invalid item sorts last to exercise rollback after a write.
+    first_grade, last_grade = sorted((grade_a, grade_b))
+    with pytest.raises(ValueError, match="rubric limit"):
+        release_grades(context, active, [grade_a, grade_b], {last_grade: {criterion: 2}})
+    with owner.connect() as conn:
+        assert (
+            conn.scalars(
+                select(ProposedGrade.status).where(
+                    ProposedGrade.id.in_([grade_a, grade_b, outside])
+                )
+            ).all()
+            == ["approved"] * 3
+        )
+        assert not conn.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.action == "approve_release",
+                AuditEvent.args_redacted["scores"][str(first_grade)].is_not(None),
+            )
+        )
+
+    changes = {grade_a: {criterion: 1}}
+    assert release_grades(context, active, [grade_b, grade_a], changes) == 2
+    assert release_grades(context, active, [grade_a, grade_b], changes) == 0
+    with pytest.raises(ValueError, match="already released"):
+        release_grades(context, active, [grade_a], {grade_a: {criterion: 0}})
+    with owner.connect() as conn:
+        results = conn.execute(
+            select(ProposedGrade.id, ProposedGrade.released_scores).where(
+                ProposedGrade.id.in_([grade_a, grade_b])
+            )
+        ).all()
+        assert dict(results) == {grade_a: {str(criterion): 1}, grade_b: {str(criterion): 0.5}}
+        audit_rows = conn.scalars(
+            select(AuditEvent.args_redacted).where(
+                AuditEvent.action == "approve_release",
+                AuditEvent.args_redacted["scores"][str(grade_a)].is_not(None),
+            )
+        ).all()
+        assert len(audit_rows) == 1
+        assert audit_rows[0]["scores"][str(grade_a)] == {
+            "before": {str(criterion): 0.5},
+            "after": {str(criterion): 1},
+        }
+        assert (
+            conn.scalar(
+                select(GradingResult.scores).where(GradingResult.id == source.result_ids[0])
+            )
+            == first.scores
+        )
 
 
 def test_audit_trigger_and_runtime_grants_are_append_only(database, monkeypatch):

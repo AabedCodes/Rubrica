@@ -107,7 +107,7 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `submissions` | D1 | `id, assignment_id, student_id, body_text, objective_answers jsonb (criterion_id → answer), file_ref, sha256, extracted_text, submitted_at` |
 | `grading_runs` | — | `id, assignment_id, started_by, status, started_at, ended_at` |
 | `grading_results` | D5 | `id, run_id, submission_id, attempt (1\|2), scores jsonb, total, feedback, quotes jsonb, model_id, prompt_version, validator_status, created_at` |
-| `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at` |
+| `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at, released_scores jsonb (nullable for existing releases), notification_sent_at` |
 | `web_snapshots` | D7 | `id, submission_id, url, final_url, fetched_at, sha256, text, status` |
 | `citation_verdicts` | D5 | `id, snapshot_id, result_id, claim, verdict (supports\|does_not_support\|unrelated\|unreadable)` |
 | `appeals` | D5 | `id, submission_id, student_id, reason_text, status (open\|proposed\|decided), created_at` |
@@ -292,7 +292,7 @@ The keys of `scores`, `feedback` and `quotes` are the open criteria only. The ou
 
 A rejected attempt is stored with `validator_status = rejected` and a reason code; `store_proposed_grade` refuses it, so the orchestrator can only send that submission to the manual queue.
 
-**Proposed score.** For each open criterion, the mean of the two attempts rounded down to the nearest 0.5 (a starting rule; record the final one). The instructor can change any criterion's score on the review screen before approving; the change is audited with before and after values, and the agent's original scores stay in `grading_results`, which is what the BO2 agreement measure compares against.
+**Proposed score.** For each open criterion, the mean of the two attempts rounded down to the nearest 0.5 (a starting rule; record the final one). The instructor can change any criterion's score on the review screen before approving; the change is audited with before and after values, and the agent's original scores stay in `grading_results`, which is what the BO2 agreement measure compares against. D3 stores the final scores by criterion ID in `proposed_grades.released_scores`. The release transaction uses the complete score maps from both accepted attempts, including the scores marked by code for objective criteria.
 
 **Objective criteria** (`kind = objective`) are marked by code: `submissions.objective_answers[criterion_id]` is compared with `answer_keys.expected` (exact choice, or a number within the tolerance). They are never sent to a model (C20).
 
