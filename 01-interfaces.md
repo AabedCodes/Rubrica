@@ -260,8 +260,8 @@ class LLMClient(Protocol):
                  max_output_tokens: int) -> Completion: ...
 ```
 
-- `get_client()` reads `LLM_PROVIDER` (`fake` until keys arrive) and returns the right implementation.
-- `FakeLLM` returns scripted responses from `tests/fixtures/llm_scripts/*.yaml`, keyed by role and a match on the input. Tests use it to simulate a fooled grader, a tool call the agent should never make, and so on.
+- `get_client()` reads `LLM_PROVIDER` (`fake` until keys arrive) and returns the right implementation, always wrapped in `GuardedClient` (`backend/llm/client.py`). Callers use `GuardedClient.complete(...)`, which takes the same arguments as `LLMClient.complete` plus `ctx: CallContext` (`actor_id`, `course_id`, `on_behalf_of`, `prompt_version`). The context comes from the service and its token, never from a model; `LLMClient` itself (what providers implement) has no `ctx`.
+- `FakeLLM` returns scripted responses from `tests/fixtures/llm_scripts/*.yaml`, keyed by role and a match on the input. Tests use it to simulate a fooled grader, a tool call the agent should never make, and so on. The script format and placeholders (`$ALL_OPEN_CRITERIA`, `$MAX`, `$HALF`, `$MAX+n`) are documented in `backend/llm/fake.py`; the placeholders read each criterion's maximum from the grader's `response_schema` (`properties.scores.properties.<criterion_id>.maximum`), so the assembler (C5) must put the maximums there.
 - The grader and checker are always called with `tools=None`. The adapter raises if anyone passes tools for those roles.
 - Every call checks the course's pause flag and the per-service budget before sending (C10, C30), and records `model_id` and the prompt file's version hash for SO7.
 

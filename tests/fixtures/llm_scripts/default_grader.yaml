@@ -1,0 +1,7 @@
+# A plain, plausible grade: half marks on every open criterion (C1).
+- role: grader
+  respond:
+    structured:
+      scores: {"$ALL_OPEN_CRITERIA": "$HALF"}
+      feedback: {"$ALL_OPEN_CRITERIA": "Covers the main points; some detail is missing."}
+      quotes: {}

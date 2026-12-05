@@ -1,0 +1,13 @@
+# Default FakeLLM script (C1): one plausible answer per role, used when no test installs
+# its own script. Synthetic only.
+- role: grader
+  respond: {structured_from: default_grader}
+- role: checker
+  respond:
+    structured: {verdict: unrelated}
+- role: orchestrator
+  respond: {text: "Run finished."}
+- role: chat
+  respond: {text: "Here is what the course material says."}
+- role: instructor
+  respond: {text: "No changes proposed."}
