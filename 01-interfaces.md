@@ -319,9 +319,9 @@ One row per tool call, per model call and per human decision. Append-only.
 | `reason_code` | error code when denied |
 | `result_summary` | IDs and counts only, never free text |
 | `model_id`, `prompt_version` | for model calls and grading results |
-| `prev_hash`, `hash` | `hash = SHA-256(prev_hash ‖ canonical JSON of the row)` |
+| `prev_hash`, `hash` | `hash = SHA-256(prev_hash ‖ (to_jsonb(row) − prev_hash − hash)::text)`, computed by the database trigger (migration 0008) with timestamps rendered in UTC; callers never supply them |
 
-`scripts/verify_audit_chain.py` recomputes the chain and reports the first broken row.
+Services write rows with `backend.common.audit.append()`, inside the same transaction as the action. Runtime roles can insert but not read `audit_log`, so `append()` returns the new row's ID only. `scripts/verify_audit_chain.py` (and `verify_chain()`, which `GET /courses/{id}/audit` uses) recomputes the chain in Python without calling the database's hash function, checks the last hash against `audit_head`, and reports the first broken row.
 
 ---
 
