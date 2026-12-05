@@ -1,0 +1,5 @@
+# gitleaks false positives, ignored by exact fingerprint (commit:file:rule:line).
+# Each line needs a reason and a remediation-log row. See .gitleaks.toml for the rule config.
+
+# 2026-12-01: 15-character made-up token_hash literal in a test fixture (PR #40), not a secret.
+9ef491ad4391b495ff6f8d25c9407bc8989b8f1d:tests/authz/test_d1_database.py:generic-api-key:670
