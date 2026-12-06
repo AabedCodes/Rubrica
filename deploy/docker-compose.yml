@@ -59,6 +59,7 @@ services:
     secrets:
       - db_web_password
       - service_auth_web
+      - service_auth_release        # web and release only, never an agent (C05)
       - token_pepper
       - session_secret
       - totp_encryption_key
@@ -121,10 +122,11 @@ services:
   # ------------------------------------------------------------ 4 Instructor agent
   instructor-agent:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "instructor-agent"]  # placeholder
+    command: ["python", "-m", "backend.agents.instructor.service"]
     networks: [internal, llm-egress]
     environment:
       <<: *agent-env
+      LLM_FAKE_SCRIPT: instructor_demo  # only read when LLM_PROVIDER=fake
     secrets:
       - service_auth_web
       - llm_api_key
@@ -194,7 +196,7 @@ services:
   # ------------------------------------------------------------ 7 Release service
   release:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "release"]  # placeholder
+    command: ["python", "-m", "backend.release.service"]
     networks: [internal]
     environment:
       <<: *backend-env
@@ -203,7 +205,7 @@ services:
       SMTP_PORT: "1025"
     secrets:
       - db_release_password
-      - service_auth_web
+      - service_auth_release
     depends_on:
       migrate: { condition: service_completed_successfully }
       mailpit: { condition: service_healthy }
@@ -384,6 +386,7 @@ secrets:
   db_fetch_password:          { file: ../secrets/db_fetch_password }
   service_auth_web:           { file: ../secrets/service_auth_web }
   service_auth_grading_agent: { file: ../secrets/service_auth_grading_agent }
+  service_auth_release:       { file: ../secrets/service_auth_release }
   token_pepper:               { file: ../secrets/token_pepper }
   session_secret:             { file: ../secrets/session_secret }
   totp_encryption_key:        { file: ../secrets/totp_encryption_key }

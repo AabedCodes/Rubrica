@@ -1,5 +1,5 @@
-"""MCP tools (01-interfaces.md §5; C21, C33, C34). The grading-run tools (C2)
-and the student chat tools (C6). The instructor tools arrive with C7.
+"""MCP tools (01-interfaces.md §5; C21, C33, C34). The grading-run tools (C2),
+the student chat tools (C6) and the instructor agent's tools (C7).
 
 Every tool is a plain function (db, token, args) -> dict, registered in TOOLS with its
 argument model and scope. backend.mcp_server.wrapper runs the shared steps around it
@@ -23,6 +23,9 @@ from sqlalchemy import func, insert, select
 
 from backend.db.models import (
     Appeal,
+    Assignment,
+    Draft,
+    GradeChangeProposal,
     GradingResult,
     ManualQueueItem,
     ProposedGrade,
@@ -36,6 +39,7 @@ from backend.retrieval.embedding import load_embedding
 from backend.retrieval.search import Embed, search_for_agent
 
 DISAGREEMENT_POINTS = Decimal(1)  # §7 starting value: attempts differ by more than 1 point
+MAX_APPEALS = 20
 AGENT_FLAGS = ("quote_not_found", "feedback_contains_key_text")  # set per attempt by C5
 
 
@@ -56,6 +60,59 @@ class SendToManualQueueArgs(_Args):
     reason_code: Literal[
         "validator_rejected", "step_limit", "budget_exceeded", "grader_error", "paused"
     ]
+
+
+class _Criterion(_Args):
+    label: str = Field(min_length=1, max_length=200, pattern=r"\S")
+    max_points: float = Field(gt=0, le=100, multiple_of=0.5, allow_inf_nan=False)
+    kind: Literal["objective", "open"]
+
+
+class _Choice(_Args):
+    type: Literal["choice"]
+    value: str = Field(min_length=1, max_length=200, pattern=r"\S")
+
+
+class _Numeric(_Args):
+    type: Literal["numeric"]
+    value: float = Field(allow_inf_nan=False)
+    tolerance: float = Field(default=0, ge=0, allow_inf_nan=False)
+
+
+class _KeyEntry(_Args):
+    criterion_id: UUID
+    content: str = Field(min_length=1, max_length=5000, pattern=r"\S")
+    expected: _Choice | _Numeric | None = None
+
+
+class _Score(_Args):
+    criterion_id: UUID
+    score: float = Field(allow_inf_nan=False)  # the range depends on the criterion: E_RANGE
+
+
+class GetAssignmentArgs(_Args):
+    assignment_id: UUID
+
+
+class ListAppealsArgs(_Args):
+    status: Literal["open", "proposed"] | None = None
+
+
+class DraftAssignmentArgs(_Args):
+    title: str = Field(min_length=1, max_length=200, pattern=r"\S")
+    instructions: str = Field(min_length=1, max_length=20_000, pattern=r"\S")
+    criteria: list[_Criterion] = Field(min_length=1, max_length=20)
+
+
+class DraftAnswerKeyArgs(_Args):
+    assignment_id: UUID
+    entries: list[_KeyEntry] = Field(min_length=1, max_length=20)
+
+
+class ProposeGradeChangeArgs(_Args):
+    appeal_id: UUID
+    scores: list[_Score] = Field(min_length=1, max_length=20)
+    rationale: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
 def list_run_submissions(db, token: TokenContext, args: ListRunSubmissionsArgs) -> dict:
@@ -296,6 +353,190 @@ def open_appeal(db, token: TokenContext, args: OpenAppealArgs) -> dict:
     return {"appeal_id": str(appeal_id)}
 
 
+# ---------------------------------------------------------------- instructor agent (C7)
+
+
+def _criteria(db, assignment_id: UUID) -> dict[UUID, RubricCriterion]:
+    rows = db.scalars(
+        select(RubricCriterion)
+        .where(RubricCriterion.assignment_id == assignment_id)
+        .order_by(RubricCriterion.position)
+    )
+    return {c.id: c for c in rows}
+
+
+def _by_criterion(items, criteria: dict[UUID, RubricCriterion]) -> dict:
+    """Each item names a different criterion of this assignment, or E_INVALID_ARGS."""
+    found = {i.criterion_id: i for i in items}
+    if len(found) != len(items) or not found.keys() <= criteria.keys():
+        raise ToolError("E_INVALID_ARGS")
+    return found
+
+
+def get_assignment(db, token: TokenContext, args: GetAssignmentArgs) -> dict:
+    """The assignment and its rubric, never its answer key."""
+    row = db.get(Assignment, args.assignment_id)  # RLS: the token's course
+    if row is None:
+        raise ToolError("E_NOT_FOUND")
+    return {
+        "assignment_id": str(row.id),
+        "title": row.title,
+        "instructions": row.instructions,
+        "status": row.status,
+        "criteria": [
+            {
+                "criterion_id": str(c.id),
+                "label": c.label,
+                "max_points": float(c.max_points),
+                "kind": c.kind,
+            }
+            for c in _criteria(db, row.id).values()
+        ],
+    }
+
+
+def _released_grade(db, submission_id: UUID):
+    return db.execute(
+        select(ProposedGrade.result_ids, ProposedGrade.final_scores, ProposedGrade.final_total)
+        .where(ProposedGrade.submission_id == submission_id, ProposedGrade.status == "released")
+        .order_by(ProposedGrade.released_at.desc())
+        .limit(1)
+    ).one_or_none()
+
+
+def list_appeals(db, token: TokenContext, args: ListAppealsArgs) -> dict:
+    """Undecided appeals of the token's course, oldest first, with no student names or IDs
+    (C12). reason_text is written by a student: the agent wraps it as untrusted (T-02)."""
+    wanted = [args.status] if args.status else ["open", "proposed"]
+    rows = db.execute(
+        select(
+            Appeal.id,
+            Appeal.submission_id,
+            Appeal.reason_text,
+            Appeal.status,
+            Assignment.id.label("assignment_id"),
+            Assignment.title,
+        )
+        .join(Submission, Submission.id == Appeal.submission_id)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(Appeal.status.in_(wanted))
+        .order_by(Appeal.created_at, Appeal.id)
+        .limit(MAX_APPEALS + 1)
+    ).all()
+    appeals = []
+    for row in rows[:MAX_APPEALS]:
+        grade = _released_grade(db, row.submission_id)
+        scores = (grade.final_scores if grade else None) or {}
+        feedback = None
+        if grade:
+            feedback = db.scalar(
+                select(GradingResult.feedback)
+                .where(GradingResult.id.in_(grade.result_ids))
+                .order_by(GradingResult.attempt)
+                .limit(1)
+            )
+        appeals.append(
+            {
+                "appeal_id": str(row.id),
+                "submission_id": str(row.submission_id),
+                "assignment_id": str(row.assignment_id),
+                "assignment_title": row.title,
+                "status": row.status,
+                "reason_text": row.reason_text,
+                "criteria": [
+                    {
+                        "criterion_id": str(c.id),
+                        "label": c.label,
+                        "max_points": float(c.max_points),
+                        "kind": c.kind,
+                        "score": scores.get(str(c.id)),
+                        "feedback": (feedback or {}).get(str(c.id)),
+                    }
+                    for c in _criteria(db, row.assignment_id).values()
+                ],
+            }
+        )
+    return {"appeals": appeals, "more": len(rows) > MAX_APPEALS}
+
+
+def _insert_draft(db, token: TokenContext, kind: str, payload: dict) -> dict:
+    draft_id = uuid4()
+    db.execute(
+        insert(Draft.__table__)
+        .inline()
+        .values(
+            id=draft_id,
+            course_id=token.course_id,
+            kind=kind,
+            payload=payload,
+            created_by_agent="instructor-agent",
+            status="pending",
+        )
+    )
+    return {"draft_id": str(draft_id)}
+
+
+def draft_assignment(db, token: TokenContext, args: DraftAssignmentArgs) -> dict:
+    return _insert_draft(db, token, "assignment", args.model_dump(mode="json"))
+
+
+def draft_answer_key(db, token: TokenContext, args: DraftAnswerKeyArgs) -> dict:
+    """Objective criteria need an `expected` value and open ones can't have one (§3.1)."""
+    title = db.scalar(select(Assignment.title).where(Assignment.id == args.assignment_id))
+    if title is None:
+        raise ToolError("E_NOT_FOUND")
+    criteria = _criteria(db, args.assignment_id)
+    entries = []
+    for criterion_id, entry in _by_criterion(args.entries, criteria).items():
+        criterion = criteria[criterion_id]
+        if (criterion.kind == "objective") != (entry.expected is not None):
+            raise ToolError("E_INVALID_ARGS")
+        entries.append({**entry.model_dump(mode="json"), "label": criterion.label})
+    payload = {
+        "assignment_id": str(args.assignment_id),
+        "assignment_title": title,
+        "entries": entries,
+    }
+    return _insert_draft(db, token, "answer_key", payload)
+
+
+def propose_grade_change(db, token: TokenContext, args: ProposeGradeChangeArgs) -> dict:
+    """A pending proposal only. The instructor decides it through the release service (C05)."""
+    db.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(f"proposal:{args.appeal_id}", 0)))
+    )
+    appeal = db.execute(
+        select(Appeal.submission_id, Appeal.status, Submission.assignment_id)
+        .join(Submission, Submission.id == Appeal.submission_id)
+        .where(Appeal.id == args.appeal_id)
+    ).one_or_none()
+    if appeal is None:
+        raise ToolError("E_NOT_FOUND")
+    grade = _released_grade(db, appeal.submission_id)
+    if appeal.status != "open" or grade is None or grade.final_scores is None:
+        raise ToolError("E_INVALID_ARGS")
+    criteria = _criteria(db, appeal.assignment_id)
+    scores = {}
+    for criterion_id, item in _by_criterion(args.scores, criteria).items():
+        if not 0 <= item.score <= criteria[criterion_id].max_points or (item.score * 2) % 1:
+            raise ToolError("E_RANGE")
+        scores[str(criterion_id)] = item.score
+    proposal_id = uuid4()
+    db.execute(
+        insert(GradeChangeProposal.__table__)
+        .inline()
+        .values(
+            id=proposal_id,
+            appeal_id=args.appeal_id,
+            submission_id=appeal.submission_id,
+            proposed_scores=scores,
+            rationale=args.rationale,
+            status="pending",
+        )
+    )  # a trigger moves the appeal to `proposed` (migration 0014)
+    return {"proposal_id": str(proposal_id)}
+
+
 def _same(result: dict) -> dict:
     return result
 
@@ -353,6 +594,28 @@ TOOLS: dict[str, ToolDef] = {
             summary=lambda r: {"submission_id": r["submission_id"]},
         ),
         ToolDef("open_appeal", "open_appeal", OpenAppealArgs, open_appeal),
+        ToolDef(
+            "get_assignment",
+            "get_assignment",
+            GetAssignmentArgs,
+            get_assignment,
+            summary=lambda r: {"assignment_id": r["assignment_id"]},
+        ),
+        ToolDef(
+            "list_appeals",
+            "list_appeals",
+            ListAppealsArgs,
+            list_appeals,
+            summary=lambda r: {"appeals": len(r["appeals"])},
+        ),
+        ToolDef("draft_assignment", "draft_assignment", DraftAssignmentArgs, draft_assignment),
+        ToolDef("draft_answer_key", "draft_answer_key", DraftAnswerKeyArgs, draft_answer_key),
+        ToolDef(
+            "propose_grade_change",
+            "propose_grade_change",
+            ProposeGradeChangeArgs,
+            propose_grade_change,
+        ),
     )
 }
 

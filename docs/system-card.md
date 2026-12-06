@@ -59,7 +59,7 @@ By design, **no tool releases a grade, publishes anything, sends email, changes 
 | Releasing grades | Instructor, after re-entering a TOTP code within 5 minutes (C28) | A released grade is what a student acts on, and the grader reads untrusted text, so its score is only a proposal | Screens built (A2, A5: #16, #17) on mocks; re-auth and release service planned (E4, D3) |
 | Publishing an assignment | Instructor, re-auth | Students see the rubric, whose maximums bound every score (C02) | Screen built (A2); route planned (D6) |
 | Accepting an answer key | Instructor, re-auth | The key decides objective marks (C20) and must never reach students (T-01) | Route proposed in #18; planned |
-| Deciding an appeal or grade-change proposal | Instructor, re-auth, on a screen showing database values (C25) | The appeal is written by the student and the rationale by an AI; neither may change a grade alone (T-02) | Planned (A7, C7) |
+| Deciding an appeal or grade-change proposal | Instructor, re-auth, on a screen showing database values (C25) | The appeal is written by the student and the rationale by an AI; neither may change a grade alone (T-02) | API built (C7, D3); screens on mocks (A7) |
 | Publishing uploaded course material | Instructor, after reading the extracted text (C04) | Approved material becomes searchable, so it is a path for injected text (T-03) | Planned (A6, D6) |
 
 ## 4. Data

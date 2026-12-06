@@ -13,7 +13,7 @@ The design (threats T-01 to T-37, controls C01 to C37) is in the Milestone 1 rep
 ## Run it locally
 
 ```sh
-make secrets   # writes random values into secrets/ (git-ignored); run once
+make secrets   # writes random values into secrets/ (git-ignored); run again if a pull adds one (keeps existing)
 make up        # builds and starts every service, waits until all are healthy
 ```
 

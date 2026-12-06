@@ -422,3 +422,22 @@ def accept_answer_keys(context: SessionContext, session_id: UUID, assignment_id:
             result_summary={"id": str(assignment_id), "keys": accepted, "after": "approved"},
         )
         return accepted
+
+
+@_guarded("accept_draft")
+def accept_key_draft(context: SessionContext, session_id: UUID, draft_id: UUID) -> dict:
+    """Turn an agent's answer-key draft into the approved key, replacing the old one (C7)."""
+    with session(_ROLE, context) as db:
+        _require_fresh(db, session_id)
+        saved = db.scalar(text("SELECT public.release_accept_key_draft(:id)"), {"id": draft_id})
+        if saved is None:
+            raise ReleaseRefused("not_found")
+        _audit(
+            db,
+            context,
+            "accept_draft",
+            decision="allowed",
+            args={"draft_id": str(draft_id), "kind": "answer_key"},
+            result_summary={"id": str(draft_id), "after": "accepted", **saved},
+        )
+        return saved

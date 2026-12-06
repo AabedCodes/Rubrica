@@ -1,0 +1,4 @@
+# Used by the instructor-agent container while LLM_PROVIDER=fake (C7): lists the open appeals
+# and, when the instructor's message asks to "propose", proposes full marks on each one.
+- role: instructor
+  respond: {procedure: instructor_assistant}

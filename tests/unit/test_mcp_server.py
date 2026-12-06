@@ -44,8 +44,8 @@ def test_c34_store_proposed_grade_takes_result_ids_not_scores():
     assert set(schema["properties"]) == {"result_ids"}
 
 
-def test_c32_registered_tools_match_the_grading_run_and_student_scopes():
-    built = tokens.SCOPES["grading_run"] | tokens.SCOPES["student_delegate"]
+def test_c32_registered_tools_match_the_token_scopes():
+    built = frozenset().union(*tokens.SCOPES.values())
     assert {d.scope for d in tools.TOOLS.values()} == built
 
 

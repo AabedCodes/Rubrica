@@ -279,6 +279,11 @@ def _seed_canaries(conn: Connection) -> None:
         approved_by=instructor,
         approved_at=CREATED,
         released_at=CREATED,
+        final_scores={
+            str(fixture_id("course-1/assignment-1/objective")): 1,
+            str(fixture_id("course-1/assignment-1/open")): 1,
+        },
+        final_total=2,
     )
     _add(
         conn,

@@ -17,9 +17,9 @@ import sys
 from pathlib import Path
 
 DB_ROLES = ["owner", "web", "ingest", "grading", "mcp", "release", "fetch"]
-# Internal callers that send X-Service-Auth: web -> agents and release;
-# grading-agent -> fetcher.
-SERVICE_CALLERS = ["web", "grading_agent"]
+# X-Service-Auth secrets: web -> agents, grading-agent -> fetcher, and web -> release.
+# release has its own, because the agents hold service_auth_web (C05, C7).
+SERVICE_CALLERS = ["web", "grading_agent", "release"]
 
 GENERATED = (
     [f"db_{role}_password" for role in DB_ROLES]

@@ -11,8 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import insert, select
 
 from backend.agents.chat.agent import Turn, run_turn
-from backend.app import chat_agent
-from backend.app.routes import chat as chat_route
+from backend.app import agent_turns, internal
 from backend.db.models import ChatTranscript, Material, MaterialChunk
 from backend.identity import tokens
 from backend.llm import fake
@@ -56,15 +55,15 @@ class Chat:
         self._patch = monkeypatch
         monkeypatch.setattr(tokens, "_pepper", lambda: b"CANARY-T19-c6a7")
         monkeypatch.setattr(tools, "_embedder", lambda: lambda _text: VECTOR)
-        monkeypatch.setattr(chat_agent, "ask", self._ask)
-        monkeypatch.setattr(chat_route, "memory", chat_route.Memory())
+        monkeypatch.setattr(internal, "ask_agent", self._ask)
+        monkeypatch.setattr(agent_turns, "memory", agent_turns.Memory())
         mcp.services(monkeypatch, "rubrica_web", "rubrica_mcp")
         self.client = make_client(world, student)
         self.model = ScriptedModel()
         self.conversation: str | None = None
 
     @staticmethod
-    def _ask(turn: dict) -> dict:
+    def _ask(_service: str, turn: dict) -> dict:
         body = Turn.model_validate(json.loads(json.dumps(turn)))
         return jsonable_encoder(run_turn(body, transport_factory=mcp.asgi_transport))
 

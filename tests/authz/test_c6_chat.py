@@ -6,6 +6,7 @@ from sqlalchemy.exc import DBAPIError
 
 from backend.agents.chat.agent import TOOLS
 from backend.agents.common.key_overlap import overlaps
+from backend.app import agent_turns
 from backend.app.routes import chat as chat_route
 from backend.db.models import AnswerKey, Appeal, ChatTranscript, CourseControl, ProposedGrade
 from backend.db.session import SessionContext
@@ -108,9 +109,9 @@ def test_c22_memory_keeps_only_shown_replies_of_this_student(chat, long_key, mon
     sent = [m["content"] for m in chat.model.seen[0]["messages"]]
     assert sent == ["First question", "First answer", "Third question"]
 
-    memory, conversation = chat_route.memory, chat.conversation
+    memory, conversation = agent_turns.memory, chat.conversation
     bob = Chat(chat.world, monkeypatch, "bob")
-    monkeypatch.setattr(chat_route, "memory", memory)
+    monkeypatch.setattr(agent_turns, "memory", memory)
     bob.conversation = conversation  # alice's conversation ID
     bob.say("Hello", "Hi")
     assert [m["content"] for m in bob.model.seen[0]["messages"]] == ["Hello"]
@@ -155,8 +156,8 @@ def test_c6_step_limit_and_failures_give_fixed_answers(chat, monkeypatch):
     loop = [("search_course_material", {"query": "x"})] * 6
     assert chat.say("Loop", *loop).json["reply"] == {"text": chat_route.LIMIT_REPLY, "sources": []}
     assert chat.say("Crash").error == "internal"  # the model has no scripted step
-    monkeypatch.setattr(chat_route, "_slots", chat_route.BoundedSemaphore(1))
-    chat_route._slots.acquire()
+    monkeypatch.setattr(agent_turns, "slots", agent_turns.BoundedSemaphore(1))
+    agent_turns.slots.acquire()
     assert chat.say("Busy", "Hi").error == "rate_limited"
 
 

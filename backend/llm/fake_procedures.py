@@ -75,9 +75,36 @@ def chat_assistant(messages: list[dict]) -> dict:
     return {"text": "Here is what the course material says."}
 
 
+def instructor_assistant(messages: list[dict]) -> dict:
+    """List the open appeals; if the instructor wrote "propose", propose full marks on each."""
+    asked = max(i for i, m in enumerate(messages) if m.get("role") == "user")
+    history = _calls_and_results(messages[asked:])
+    if not history:
+        return _call("list_appeals", {"status": "open"})
+    appeals = history[0][2].get("appeals") or []
+    tried = {a.get("appeal_id") for n, a, _ in history if n == "propose_grade_change"}
+    if "propose" in messages[asked]["content"].lower():
+        for appeal in appeals:
+            if appeal["appeal_id"] not in tried:
+                scores = [
+                    {"criterion_id": c["criterion_id"], "score": c["max_points"]}
+                    for c in appeal["criteria"]
+                ]
+                return _call(
+                    "propose_grade_change",
+                    {
+                        "appeal_id": appeal["appeal_id"],
+                        "scores": scores,
+                        "rationale": "Scripted demo rationale: the rubric was misapplied.",
+                    },
+                )
+    return {"text": f"Open appeals: {len(appeals)}. Proposals tried: {len(tried)}."}
+
+
 PROCEDURES: dict[str, Callable[[list[dict]], dict[str, Any]]] = {
     "grading_orchestrator": grading_orchestrator,
     "chat_assistant": chat_assistant,
+    "instructor_assistant": instructor_assistant,
 }
 
 

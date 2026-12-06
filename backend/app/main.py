@@ -17,12 +17,12 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
 from backend.app.errors import ApiError, error_response
-from backend.app.routes import auth, chat, courses
+from backend.app.routes import auth, chat, courses, instructor
 from backend.app.security import security_middleware
 from backend.identity.tokens import TokenMaskFilter
 
 FRONTEND = Path("/app/frontend_dist")
-ROUTERS = (auth.router, courses.router, chat.router)
+ROUTERS = (auth.router, courses.router, chat.router, instructor.router)
 
 
 class ReactApp(StaticFiles):
