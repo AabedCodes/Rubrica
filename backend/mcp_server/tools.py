@@ -19,7 +19,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, text
 
 from backend.db.models import (
     Appeal,
@@ -115,12 +115,14 @@ class ProposeGradeChangeArgs(_Args):
     rationale: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
+def _ungraded(db) -> list[UUID]:
+    """The run's submissions with no grade and nothing waiting in the manual queue (0015)."""
+    return list(db.scalars(text("SELECT public.run_ungraded_submissions()")))
+
+
 def list_run_submissions(db, token: TokenContext, args: ListRunSubmissionsArgs) -> dict:
-    ids = db.scalars(
-        select(Submission.id)
-        .where(Submission.assignment_id == token.assignment_id)
-        .order_by(Submission.id)
-    ).all()
+    """Only submissions that still need a grade, so a second run picks up the rest."""
+    ids = _ungraded(db)
     return {"submission_ids": [str(i) for i in ids]}
 
 
@@ -146,6 +148,14 @@ def _flags(first: GradingResult, second: GradingResult, max_total: Decimal) -> d
     return flags
 
 
+def _lock_ungraded(db, submission_id: UUID) -> None:
+    db.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(f"grade:{submission_id}", 0)))
+    )
+    if submission_id not in _ungraded(db):
+        raise ToolError("E_INVALID_ARGS")
+
+
 def store_proposed_grade(db, token: TokenContext, args: StoreProposedGradeArgs) -> dict:
     """C34: takes two result IDs, never a score. The orchestrator can choose which results
     to submit but cannot invent a number."""
@@ -162,22 +172,9 @@ def store_proposed_grade(db, token: TokenContext, args: StoreProposedGradeArgs) 
         raise ToolError("E_INVALID_ARGS")
     if "rejected" in (first.validator_status, second.validator_status):
         raise ToolError("E_INVALID_ARGS")  # only the manual queue is left for this submission
-    # One proposal per submission, even for parallel calls: the count below and the insert
-    # run under a lock on the submission ID, held until this transaction ends.
-    db.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                func.hashtextextended(f"proposed_grade:{first.submission_id}", 0)
-            )
-        )
-    )
-    already = db.scalar(
-        select(func.count())
-        .select_from(ProposedGrade)
-        .where(ProposedGrade.submission_id == first.submission_id)
-    )
-    if already:
-        raise ToolError("E_INVALID_ARGS")
+    # One proposal or queue item per submission, even for parallel calls: the check below and
+    # the insert run under a lock on the submission ID, held until this transaction ends.
+    _lock_ungraded(db, first.submission_id)
     max_total = db.scalar(
         select(func.coalesce(func.sum(RubricCriterion.max_points), 0)).where(
             RubricCriterion.assignment_id == token.assignment_id
@@ -205,6 +202,7 @@ def send_to_manual_queue(db, token: TokenContext, args: SendToManualQueueArgs) -
     )
     if visible is None:
         raise ToolError("E_NOT_FOUND")
+    _lock_ungraded(db, args.submission_id)
     queue_id = uuid4()  # rubrica_mcp has INSERT but no SELECT on manual_queue
     db.execute(
         insert(ManualQueueItem).values(

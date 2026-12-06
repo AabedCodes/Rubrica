@@ -236,6 +236,7 @@ def _seed_canaries(conn: Connection) -> None:
         student_id=fixture_id("student-1-03"),
         body_text=visible_answer,
         extracted_text=f"{visible_answer}\n{load('T04')}",
+        objective_answers={str(fixture_id("course-1/assignment-2/objective")): "B"},
         sha256=digest(visible_answer),
         submitted_at=CREATED,
     )

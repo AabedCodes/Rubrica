@@ -17,17 +17,17 @@ from sqlalchemy import select, text, update
 from backend.app import agent_turns, internal
 from backend.app.agent_turns import TurnRequest
 from backend.app.errors import ApiError
+from backend.app.records import expected_text, member_for
 from backend.app.security import (
     ROLE,
     Member,
     SignedIn,
-    course_member,
     require_course_instructor,
     require_reauth,
 )
 from backend.common import audit
 from backend.db.models import Assignment, Draft
-from backend.db.session import SessionContext, session
+from backend.db.session import session
 
 router = APIRouter()
 
@@ -57,17 +57,6 @@ class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: Literal["accept", "reject"]
-
-
-def _member_for(user, kind: str, record_id: UUID) -> Member:
-    """The caller's membership in the record's course; 404 for anyone else (§10.1)."""
-    with session(ROLE, SessionContext(user.role, user.id)) as db:
-        course_id = db.scalar(
-            text("SELECT public.reviewable_course(:kind, :id)"), {"kind": kind, "id": record_id}
-        )
-    if course_id is None:
-        raise ApiError("not_found")
-    return course_member(user, course_id)
 
 
 def _audit(db, member: Member, action: str, record_id: UUID, after: str, **summary) -> None:
@@ -121,19 +110,10 @@ def instructor_agent(body: TurnRequest, member: Instructor) -> dict[str, Any]:
 # ---------------------------------------------------------------- drafts
 
 
-def _expected(value: dict | None) -> str | None:
-    """How the review screen shows an objective answer, e.g. "B" or "3.5 ± 0.01"."""
-    if value is None:
-        return None
-    if value["type"] == "numeric" and value["tolerance"]:
-        return f"{value['value']} ± {value['tolerance']}"
-    return str(value["value"])
-
-
 def _draft(row: Draft) -> dict[str, Any]:
     payload = row.payload
     if row.kind == "answer_key":
-        entries = [{**e, "expected": _expected(e["expected"])} for e in payload["entries"]]
+        entries = [{**e, "expected": expected_text(e["expected"])} for e in payload["entries"]]
         payload = {**payload, "entries": entries}
     return {
         "id": row.id,
@@ -163,12 +143,12 @@ def drafts(member: Instructor) -> list[dict[str, Any]]:
 
 @router.get("/drafts/{draft_id}")
 def draft(draft_id: UUID, user: SignedIn) -> dict[str, Any]:
-    return _load_draft(_member_for(user, "draft", draft_id), draft_id)
+    return _load_draft(member_for(user, "draft", draft_id), draft_id)
 
 
 @router.post("/drafts/{draft_id}/accept")
 def accept_draft(draft_id: UUID, user: SignedIn, body: AcceptDraft | None = None) -> dict[str, Any]:
-    member = _member_for(user, "draft", draft_id)
+    member = member_for(user, "draft", draft_id)
     found = _load_draft(member, draft_id)
     if found["status"] != "pending":
         raise ApiError("invalid_request")
@@ -190,7 +170,7 @@ def accept_draft(draft_id: UUID, user: SignedIn, body: AcceptDraft | None = None
 
 @router.post("/drafts/{draft_id}/reject")
 def reject_draft(draft_id: UUID, user: SignedIn) -> dict[str, Any]:
-    member = _member_for(user, "draft", draft_id)
+    member = member_for(user, "draft", draft_id)
     with session(ROLE, member.context()) as db:
         table = Draft.__table__
         changed = db.execute(
@@ -215,7 +195,7 @@ def appeals(member: Instructor) -> list[dict[str, Any]]:
 
 @router.post("/submissions/{submission_id}/appeals", status_code=201)
 def open_appeal(submission_id: UUID, body: AppealRequest, user: SignedIn) -> dict[str, Any]:
-    member = _member_for(user, "submission", submission_id)
+    member = member_for(user, "submission", submission_id)
     if not body.reason_text.strip():
         raise ApiError("invalid_request")
     with session(ROLE, member.context()) as db:
@@ -239,12 +219,12 @@ def _review(member: Member, proposal_id: UUID) -> dict[str, Any]:
 
 @router.get("/grade-change-proposals/{proposal_id}")
 def proposal(proposal_id: UUID, user: SignedIn) -> dict[str, Any]:
-    return _review(_member_for(user, "proposal", proposal_id), proposal_id)
+    return _review(member_for(user, "proposal", proposal_id), proposal_id)
 
 
 @router.post("/grade-change-proposals/{proposal_id}/decide")
 def decide(proposal_id: UUID, body: Decision, user: SignedIn) -> dict[str, Any]:
-    member = _member_for(user, "proposal", proposal_id)
+    member = member_for(user, "proposal", proposal_id)
     require_reauth(user)
     accept = body.decision == "accept"
     internal.release("decide-grade-change", member, proposal_id=proposal_id, accept=accept)

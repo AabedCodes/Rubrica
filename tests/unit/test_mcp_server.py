@@ -84,13 +84,11 @@ def graded_pair(rubrica_db):
         yield lambda s1=3, s2=3: stack.enter_context(support.graded_submission(rubrica_db, s1, s2))
 
 
-def test_c2_list_run_submissions_returns_only_this_runs_assignment(mcp):
+def test_c2_list_run_submissions_returns_this_runs_ungraded_submissions(mcp, graded_pair):
+    sub, _, _ = graded_pair(3, 3)  # results only, no proposed grade yet
     out = mcp.call(mcp.token(), "list_run_submissions", {})
-    ids = mcp.world.ids
     assert not out.is_error
-    got = set(out.body["submission_ids"])
-    assert {str(ids["s_alice_a1"]), str(ids["s_bob_a1"])} <= got
-    assert str(ids["s_alice_a2"]) not in got and str(ids["s_carol_a3"]) not in got
+    assert out.body["submission_ids"] == [str(sub)]  # alice's and bob's a1 grades are released
 
 
 def test_c34_store_proposed_grade_from_two_results_is_pending_and_audited(mcp, graded_pair):
@@ -364,7 +362,7 @@ def test_c2_tool_call_over_http_returns_structured_json(rubrica_db, http, monkey
     assert resp.status_code == 200, resp.text
     result = resp.json()["result"]
     assert result["isError"] is False
-    assert str(rubrica_db.ids["s_alice_a1"]) in result["structuredContent"]["submission_ids"]
+    assert result["structuredContent"] == {"submission_ids": []}
 
 
 def test_c33_http_validation_error_does_not_echo(rubrica_db, http, monkeypatch):

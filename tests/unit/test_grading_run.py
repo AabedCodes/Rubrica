@@ -162,9 +162,7 @@ def test_c4_run_stores_pending_grades_and_audits_every_tool_call(rubrica_db, gra
     w = rubrica_db
     with grading() as (job, raw, subs, fake, client):
         report = _run(job, raw, client)
-        a1_subs = {str(w.ids["s_alice_a1"]), str(w.ids["s_bob_a1"])} | {
-            str(s) for s in subs.values()
-        }
+        a1_subs = {str(s) for s in subs.values()}  # alice's and bob's grades are released
         pending = _db(
             w,
             "SELECT submission_id::text, flags FROM proposed_grades "

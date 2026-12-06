@@ -1,4 +1,4 @@
-"""The web app's calls to other services (process 1 -> 3, 4, 7), with X-Service-Auth (§2).
+"""The web app's calls to other services (process 1 -> 2, 3, 4, 7), with X-Service-Auth (§2).
 
 `release` has its own secret, service_auth_release, which only web and release hold. The
 agents hold service_auth_web to check calls from web, so that key must never open release (C05).
@@ -20,6 +20,7 @@ log = logging.getLogger("rubrica.web")
 SECRETS = Path("/run/secrets")
 AGENT_TIMEOUT = 150  # seconds; agents stop starting new steps after 60
 RELEASE_TIMEOUT = 60
+START_TIMEOUT = 15
 RELEASE_CODES = frozenset({"invalid_request", "not_found", "reauth_required"})
 
 
@@ -42,6 +43,25 @@ def _post(url: str, body: dict, secret: str, timeout: int) -> dict:
 def ask_agent(service: str, turn: dict) -> dict:
     """`service` is chat-agent or instructor-agent. Raises OSError or ValueError on failure."""
     return _post(f"http://{service}:8000/turn", turn, "service_auth_web", AGENT_TIMEOUT)
+
+
+def start_run(run_id: UUID, course_id: UUID, assignment_id: UUID, token: str) -> None:
+    """Hand a grading run to the grading agent, which works on one run at a time."""
+    body = {
+        "run_id": str(run_id),
+        "course_id": str(course_id),
+        "assignment_id": str(assignment_id),
+        "token": token,
+    }
+    try:
+        _post("http://grading-agent:8000/runs", body, "service_auth_web", START_TIMEOUT)
+    except urllib.error.HTTPError as error:
+        error.close()
+        log.error("grading agent answered %s", error.code)
+        raise ApiError("rate_limited" if error.code == 429 else "internal") from None
+    except (OSError, ValueError) as error:
+        log.error("grading agent unavailable: %s", type(error).__name__)
+        raise ApiError("internal") from None
 
 
 def release(action: str, member: Member, **fields) -> dict:

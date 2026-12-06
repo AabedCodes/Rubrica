@@ -18,7 +18,7 @@ queued; they stay ungraded and are reported as `unqueued`.
 import logging
 from dataclasses import asdict, dataclass, field, is_dataclass
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, text
 
 from backend.agents.common.context import AgentContext
 from backend.agents.common.loop import LimitHit, run_loop
@@ -27,7 +27,7 @@ from backend.agents.common.prompts import load_prompt
 from backend.agents.grading import config
 from backend.agents.grading.local_tools import GradeSubmission, GradingJob
 from backend.common import audit
-from backend.db.models import OrchestratorTranscript, Submission
+from backend.db.models import OrchestratorTranscript
 from backend.db.session import SessionContext, session
 from backend.identity import tokens
 from backend.llm.client import get_client
@@ -104,10 +104,7 @@ def run_grading(
     db_ctx = SessionContext("grading_run", course_id=job.course_id, run_id=job.run_id)
     with session(ROLE, db_ctx) as db:
         submission_ids = [
-            str(s)
-            for s in db.scalars(
-                select(Submission.id).where(Submission.assignment_id == job.assignment_id)
-            )
+            str(s) for s in db.scalars(text("SELECT public.run_ungraded_submissions()"))
         ]
     system, version = load_prompt("orchestrator")
     report = RunReport(outcome="finished", steps=0, submissions=len(submission_ids))

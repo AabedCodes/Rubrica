@@ -71,11 +71,16 @@ services:
   # ------------------------------------------------------------ 2 Grading agent
   grading-agent:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "grading-agent"]  # placeholder
+    build:                          # searches course material for the grader (C35)
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+      target: embedding
+    command: ["python", "-m", "backend.agents.grading.service"]
     networks: [internal, llm-egress]
     environment:
       <<: *agent-env
       DB_ROLE: rubrica_grading
+      LLM_FAKE_SCRIPT: grading_demo  # only read when LLM_PROVIDER=fake
       FETCHER_URL: http://fetcher:8000
     secrets:
       - db_grading_password

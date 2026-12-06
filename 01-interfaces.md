@@ -130,7 +130,7 @@ Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chu
 | Role | Used by | May do |
 |---|---|---|
 | `rubrica_owner` | migrations only | everything; never used at runtime |
-| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23). drafts (read, reject) for the course's instructors. Appeal and proposal views, the student's appeal form and accepting an assignment draft go through `SECURITY DEFINER` functions (migration 0014) that re-check enrollment |
+| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23). drafts (read, reject) for the course's instructors. Appeal and proposal views, the student's appeal form and accepting an assignment draft go through `SECURITY DEFINER` functions (migration 0014) that re-check enrollment. So do starting a grading run and reading its proposed grades and graded text (migration 0015) |
 | `rubrica_ingest` | 5 | materials (read), material_chunks and blog_chunks (insert) |
 | `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. No access to blog tables |
 | `rubrica_mcp` | 6 | read D2–D5 through RLS (never answer_keys for student tokens); read grading_results; insert proposed_grades (pending only), appeals, drafts, grade_change_proposals, manual_queue, audit_log; **no** update of `status` to `released` |
@@ -191,7 +191,7 @@ Agents never receive a user's session cookie. The web app mints an opaque capabi
 | `expires_at` | 10 minutes for delegate tokens (refreshed per chat turn); end of run plus 5 minutes for grading runs |
 | `revoked_at` | set on logout, run completion, pause or kill switch |
 
-Rules: the token travels in the `Authorization: Bearer` header from the agent's harness code to the MCP server. It is never placed in a model's context, never logged in full, and never forwarded to any other service.
+Rules: the token travels in the `Authorization: Bearer` header from the agent's harness code to the MCP server. It is never placed in a model's context, never logged in full, and never forwarded to any other service. The web app hands a grading run's token to the grading agent in `POST /runs`; the agent keeps it in memory only, so a restart ends the run's work.
 
 ---
 
@@ -209,9 +209,9 @@ Served by the MCP server (process 6) over Streamable HTTP on the internal networ
 | `draft_assignment` | `instructor_delegate` | `title`, `instructions`, `criteria: [{label, max_points, kind}]` | `draft_id` | inserts a draft |
 | `draft_answer_key` | `instructor_delegate` | `assignment_id`, `entries: [{criterion_id, content, expected?}]` | `draft_id` | inserts a draft |
 | `propose_grade_change` | `instructor_delegate` | `appeal_id`, `scores: [{criterion_id, score}]`, `rationale` | `proposal_id` | inserts a pending proposal for an `open` appeal; `E_RANGE` unless each score is 0 to its maximum in steps of 0.5 |
-| `list_run_submissions` | `grading_run` | none | submission IDs for the token's run | none |
-| `store_proposed_grade` | `grading_run` | `result_ids: [uuid, uuid]` (both attempts) | `proposed_grade_id` | inserts a pending proposed grade; score copied from the stored, validated results (C34) |
-| `send_to_manual_queue` | `grading_run` | `submission_id`, `reason_code` | `queue_id` | inserts a D11 row |
+| `list_run_submissions` | `grading_run` | none | IDs of the run's submissions that still need a grade: no proposed grade (unless rejected) and no open manual-queue item | none |
+| `store_proposed_grade` | `grading_run` | `result_ids: [uuid, uuid]` (both attempts) | `proposed_grade_id` | inserts a pending proposed grade; score copied from the stored, validated results (C34). `E_INVALID_ARGS` if the submission no longer needs a grade |
+| `send_to_manual_queue` | `grading_run` | `submission_id`, `reason_code` | `queue_id` | inserts a D11 row; `E_INVALID_ARGS` if the submission no longer needs a grade |
 
 No tool releases a grade, publishes anything, sends email, changes a released grade or reads answer keys for students. The tool names, descriptions and JSON schemas are snapshot-tested (C17): `tests/unit/test_mcp_tool_snapshot.py` fails if any of them changes without the snapshot file being updated in a reviewed PR.
 
@@ -426,12 +426,12 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 
 | Route | Request | Response |
 |---|---|---|
-| `POST /assignments/{id}/grading-runs` | — | `201 {run_id, submissions}` (how many were queued) |
+| `POST /assignments/{id}/grading-runs` | — | `201 {run_id, submissions}` (how many were queued; only those that still need a grade). `invalid_request` for a draft assignment or while a run is active; a run stops counting as active after 36 minutes. `rate_limited` while the grading agent works on another assignment |
 | `GET /assignments/{id}/proposed-grades` | — | `[{id, submission_id, student: {id, display_name}, total, max_total, status, flags}]` |
 | `GET /proposed-grades/{id}` | — | the row above + `{assignment_id, assignment_title, criteria: [CriterionReview], citations: [{url, claim, verdict}]}` |
 | `POST /proposed-grades/approve` | `{proposed_grade_ids, score_changes?}`; `score_changes` maps grade ID → criterion ID → new score | `{released}`; re-auth; all or nothing |
 
-- `CriterionReview` = `{criterion_id, label, kind, max_points, attempt1, attempt2, proposed, feedback?, quotes: [{text, found}], objective?: {answer?, expected, mark}}`.
+- `CriterionReview` = `{criterion_id, label, kind, max_points, attempt1, attempt2, proposed, feedback?, quotes: [{text, found}], objective?: {answer?, expected, mark}}`. `attempt1` and `attempt2` are null for a manual grade. `quotes` holds both attempts' quotes.
 - `flags` uses the §7 names. `outlier` is computed by the server when the list or detail is requested (§7).
 - Each score in `score_changes` must be within 0 and the criterion's maximum, in steps of 0.5; otherwise the whole request fails with `invalid_request`. Every change is written to the audit log with its before and after values.
 - **A flagged grade can only be approved on its own** (C36). A request with more than one ID that includes any grade with a flag, `outlier` included, fails whole with `invalid_request`. The review list enforces this in the browser too; the server is the control.
@@ -483,7 +483,7 @@ These are assumed by the front end today (A2, A5 worklogs) and need an owner's d
 6. **How do students appeal?** Settled (C7): both by the plain form (`POST /submissions/{id}/appeals`) and by chat (`open_appeal`). Both write the same row under the same one-undecided-appeal rule.
    **Still open (D):** no route changes a draft assignment's due date, and none closes an appeal without a proposal.
 7. **Reporting access.** (D) No runtime role can read what the BO1–BO5 metrics need (§3.2). Either add a read-only `rubrica_report` role or provide an export step (A9).
-8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured.
+8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured. `open_review` is built (`GET /proposed-grades/{id}`); `open_manual_item` comes with D's manual-queue routes.
 
 ---
 

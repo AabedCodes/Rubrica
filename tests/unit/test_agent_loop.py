@@ -279,8 +279,7 @@ def test_c3_mcp_tools_come_from_the_server_filtered_by_the_allow_list(rubrica_db
         grading_ctx, {"list_run_submissions", "not_a_tool"}, transport_factory=asgi_transport
     )
     assert set(tools) == {"list_run_submissions"}  # the server lists more
-    result = tools["list_run_submissions"].run({}, grading_ctx)
-    assert str(rubrica_db.ids["s_alice_a1"]) in result["submission_ids"]
+    assert tools["list_run_submissions"].run({}, grading_ctx) == {"submission_ids": []}
 
 
 def test_c33_mcp_errors_come_back_as_codes(rubrica_db, grading_ctx):

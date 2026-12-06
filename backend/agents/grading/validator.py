@@ -43,6 +43,10 @@ def _norm(text: str) -> str:
     return _WS.sub(" ", text).strip()
 
 
+def contains_quote(submission_text: str, quote: str) -> bool:
+    return _norm(quote) in _norm(submission_text)
+
+
 def _score(value) -> Decimal | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
@@ -89,11 +93,10 @@ def check(
 
     # Rule 5: quotes must appear verbatim (whitespace-normalised); missing ones only flag.
     flags = set()
-    haystack = _norm(submission_text)
     for items in quotes.values():
         if not isinstance(items, list) or not all(isinstance(q, str) for q in items):
             return _reject("bad_shape")
-        if any(_norm(q) not in haystack for q in items):
+        if not all(contains_quote(submission_text, q) for q in items):
             flags.add("quote_not_found")
 
     if any(key_overlap.overlaps(text, key_texts) for text in feedback.values()):
