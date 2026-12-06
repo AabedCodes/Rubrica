@@ -120,7 +120,7 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `sessions` | — | `id, user_id, created_at, last_seen_at, reauth_at, revoked_at` (E) |
 | `capability_tokens` | — | see section 4.2 |
 | `alerts` | — | `id, rule, severity, course_id, details jsonb, created_at, acknowledged_by` (E) |
-| `course_controls` | — | `course_id, agents_paused bool, paused_by, paused_at, reason` plus one global row for the kill switch |
+| `course_controls` | — | `course_id, agents_paused bool, paused_by, paused_at, reason` plus one global row for the kill switch, which only the operators' script (as `rubrica_owner`) can change (migration 0016) |
 | `jobs` | — | `id, kind, payload jsonb, status, attempts, run_after, locked_at` (worker queue, `SELECT … FOR UPDATE SKIP LOCKED`) |
 
 Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chunks`. A unit test checks this.
@@ -129,10 +129,10 @@ Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chu
 
 | Role | Used by | May do |
 |---|---|---|
-| `rubrica_owner` | migrations only | everything; never used at runtime |
+| `rubrica_owner` | migrations and one-off operator commands (`make seed`, `make totp`, `scripts/kill_switch.py`) | everything; no running service uses it |
 | `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23). drafts (read, reject) for the course's instructors. Appeal and proposal views, the student's appeal form and accepting an assignment draft go through `SECURITY DEFINER` functions (migration 0014) that re-check enrollment. So do starting a grading run and reading its proposed grades and graded text (migration 0015) |
 | `rubrica_ingest` | 5 | materials (read), material_chunks and blog_chunks (insert) |
-| `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. No access to blog tables |
+| `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. Sends what its own run left ungraded to the manual queue with `queue_run_leftovers` (migration 0016). No access to blog tables |
 | `rubrica_mcp` | 6 | read D2–D5 through RLS (never answer_keys for student tokens); read grading_results; insert proposed_grades (pending only), appeals, drafts, grade_change_proposals, manual_queue, audit_log; **no** update of `status` to `released` |
 | `rubrica_release` | 7 | read approved proposed_grades and drafts; update status to `released` or `published`; insert audit_log. Grade release, appeal decisions, manual grades and answer-key acceptance go through `SECURITY DEFINER` functions (migrations 0003, 0010, 0011, 0014) that re-check the instructor's enrollment, the course and every score against the rubric |
 | `rubrica_fetch` | 2.5 | insert web_snapshots only |
@@ -263,7 +263,7 @@ class LLMClient(Protocol):
 - `get_client()` reads `LLM_PROVIDER` (`fake` until keys arrive) and returns the right implementation, always wrapped in `GuardedClient` (`backend/llm/client.py`). Callers use `GuardedClient.complete(...)`, which takes the same arguments as `LLMClient.complete` plus `ctx: CallContext` (`actor_id`, `course_id`, `on_behalf_of`, `prompt_version`). The context comes from the service and its token, never from a model; `LLMClient` itself (what providers implement) has no `ctx`.
 - `FakeLLM` returns scripted responses from `tests/fixtures/llm_scripts/*.yaml`, keyed by role and a match on the input. Tests use it to simulate a fooled grader, a tool call the agent should never make, and so on. The script format and placeholders (`$ALL_OPEN_CRITERIA`, `$MAX`, `$HALF`, `$MAX+n`) are documented in `backend/llm/fake.py`; the placeholders read each criterion's maximum from the grader's `response_schema` (`properties.scores.properties.<criterion_id>.maximum`), so the assembler (C5) must put the maximums there.
 - The grader and checker are always called with `tools=None`. The adapter raises if anyone passes tools for those roles.
-- Every call checks the course's pause flag and the per-service budget before sending (C10, C30), and records `model_id` and the prompt file's version hash for SO7.
+- Every call checks the course's pause flag and the per-service budget before sending (C10, C30). The chat and instructor agents have no database access, so they ask the MCP server whether their token still works. Every call also records `model_id` and the prompt file's version hash for SO7.
 
 Environment variables per agent service: `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_<ROLE>`, `LLM_MAX_OUTPUT_TOKENS_<ROLE>`, `LLM_BUDGET_USD_DAILY`, `HTTPS_PROXY=http://llm-proxy:3128`.
 
@@ -456,8 +456,8 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 | `GET /courses/{id}/manual-queue` | — | `[{id, submission_id, assignment_id, assignment_title, student, reason_code: "paused"\|"validator_rejected"\|"step_limit"\|"budget_exceeded"\|"grader_error", created_at, resolved_at?}]` |
 | `POST /manual-queue/{id}/resolve` | `{scores: {criterion_id: number}}`, every criterion, each 0 to its maximum in steps of 0.5 | the item. The grade is released through D3's `record-manual-grade` and audited |
 | `GET /courses/{id}/audit` | — | `{chain: {status: "intact"\|"broken", rows_checked, first_broken_row?}, alerts: [{id, rule, severity, created_at, details, acknowledged_by?}], rows: [AuditRow]}`; `AuditRow` is §8's columns plus `actor_display` |
-| `GET /courses/{id}/controls` | — | `{course_id, agents_paused, paused_by?, paused_at?, reason?}`. Any course member may read it (students see a notice) |
-| `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | pause: `{reason}` (at most 500 characters) | the controls; re-auth; audited |
+| `GET /courses/{id}/controls` | — | `{course_id, agents_paused, paused_by?, paused_at?, reason?}`. Any course member may read it; students get null for the last three. While the kill switch is on, `agents_paused` is true for every course, with a fixed `reason` |
+| `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | pause: `{reason}` (at most 500 characters) | the controls; re-auth; audited. Pausing revokes the course's agent tokens. Submissions already moved to the manual queue stay there after a resume |
 
 **Chat, blog and materials (C for chat, D for blog and materials)**
 

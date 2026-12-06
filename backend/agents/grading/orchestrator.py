@@ -9,10 +9,10 @@ run_grading() runs one grading run end to end:
    By design it holds no student text (T-04 evidence);
 3. when the loop ends, hits a limit, or the course is paused, the harness (not the model)
    sends every submission without a stored proposed grade to the manual queue, writes an
-   audit row and revokes the run token.
+   audit row and revokes the run token. It queues them through the database, because a
+   pause makes the MCP server refuse the token (C30).
 
-When the course is paused the MCP server refuses the token (C30), so leftovers can't be
-queued; they stay ungraded and are reported as `unqueued`.
+After a crash nothing is queued: a new run picks up what is left.
 """
 
 import logging
@@ -50,12 +50,11 @@ QUEUE_REASON = {
 
 @dataclass
 class RunReport:
-    outcome: str  # finished | step_limit | time_limit | budget_exceeded | paused
+    outcome: str  # finished | step_limit | time_limit | budget_exceeded | paused | failed
     steps: int
     submissions: int
     stored: set[str] = field(default_factory=set)
     queued: set[str] = field(default_factory=set)  # by the model or the harness
-    unqueued: set[str] = field(default_factory=set)  # leftovers the harness couldn't queue
     token_revoked: bool = False
 
 
@@ -128,12 +127,12 @@ def run_grading(
         on_step=write_transcript,
     )
     grade = GradeSubmission(client, job, embed=embed)
-    mcp = load_mcp_tools(ctx, config.MCP_TOOLS, transport_factory=transport_factory)
-    tools = {name: _Tracked(tool, report, grade) for name, tool in mcp.items()}
-    tools["grade_submission"] = grade
     messages = [{"role": "user", "content": f"Grade every submission of run {job.run_id}."}]
 
     try:
+        mcp = load_mcp_tools(ctx, config.MCP_TOOLS, transport_factory=transport_factory)
+        tools = {name: _Tracked(tool, report, grade) for name, tool in mcp.items()}
+        tools["grade_submission"] = grade
         run_loop(
             client=client,
             role="orchestrator",
@@ -149,22 +148,24 @@ def run_grading(
         report.outcome = "paused"
     except BudgetExceeded:
         report.outcome = "budget_exceeded"
+    except Exception:
+        report.outcome = "failed"
+        raise
     finally:
-        _finish(job, ctx, tools, report, submission_ids, db_ctx)
+        _finish(job, report, submission_ids, db_ctx)
     return report
 
 
-def _finish(job, ctx, tools, report: RunReport, submission_ids, db_ctx) -> None:
+def _finish(job, report: RunReport, submission_ids, db_ctx) -> None:
     """The harness's own clean-up: never decided by the model."""
-    reason = QUEUE_REASON[report.outcome]
-    queue = tools.get("send_to_manual_queue")
-    for sid in submission_ids:
-        if sid in report.stored or sid in report.queued:
-            continue
-        result = queue.run({"submission_id": sid, "reason_code": reason}, ctx) if queue else {}
-        if "queue_id" not in result:
-            report.unqueued.add(sid)
+    reason = QUEUE_REASON.get(report.outcome)
     with session(ROLE, db_ctx) as db:
+        if reason:
+            left = db.scalars(
+                text("SELECT public.queue_run_leftovers(CAST(:ids AS uuid[]), :reason)"),
+                {"ids": submission_ids, "reason": reason},
+            )
+            report.queued.update(str(s) for s in left)
         audit.append(
             db,
             actor_kind="agent",
@@ -178,7 +179,6 @@ def _finish(job, ctx, tools, report: RunReport, submission_ids, db_ctx) -> None:
                 "submissions": report.submissions,
                 "stored": len(report.stored),
                 "queued": len(report.queued),
-                "unqueued": len(report.unqueued),
                 "steps": report.steps,
             },
         )

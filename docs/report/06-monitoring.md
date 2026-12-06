@@ -31,13 +31,18 @@ A `monitor` job runs every minute over new audit rows and writes to `alerts`. It
 
 ## 6.3 Stopping an agent
 
-C writes this part. It covers what happens step by step when the course pause or the global kill switch flips during a grading run:
-- tokens are revoked (E5);
-- the adapter and MCP server refuse the next call with `E_PAUSED`;
-- the harness sends the remaining submissions to the manual queue;
-- the audit rows written along the way.
+An instructor can pause one course (with re-authentication), and an operator can stop every course with `scripts/kill_switch.py`. During a grading run, either one does the following:
 
-Evidence: the C30 test (pause during a running job). **[E10, C]**
+1. The flag is set and an audit row is written (`pause` or `kill_switch_on`).
+2. The agents' tokens are revoked, so the MCP server answers `E_AUTH` to their next call.
+3. A model call already in progress finishes. The model adapter refuses the next one (`E_PAUSED`, audited as denied).
+4. The grading harness, not the model, moves every ungraded submission to the manual queue with the reason `paused`, and ends the run. Instructors grade those by hand, even after a resume.
+
+The chat and instructor agents stop the same way, and a reply that was in progress is not shown. Students can still submit work. A quick resume doesn't revive stopped work, because its token stays revoked. The web app's database role can't change the kill switch, so a compromised web app can't turn it off.
+
+**Limit:** the checks run inside the agents' own code. Code that took over an agent container could ignore them and keep calling the model provider with that container's key, though the MCP server would still refuse it. For that case the runbook also stops the containers.
+
+Evidence: `tests/authz/test_e10_pause.py` stops grading runs and chat replies part-way through. In the running stack with the scripted model, a run of 3 submissions ended 2.6 seconds after the pause with all 3 in the manual queue.
 
 ## 6.4 Infrastructure containment already in place
 

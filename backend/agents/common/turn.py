@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.agents.common.context import AgentContext
 from backend.agents.common.loop import LimitHit, Limits, Tool, run_loop
-from backend.agents.common.mcp_tools import TransportFactory, load_mcp_tools
+from backend.agents.common.mcp_tools import TokenControls, TransportFactory, load_mcp_tools
 from backend.agents.common.prompts import load_prompt
 from backend.agents.grading.assembler import wrap
 from backend.llm.client import get_client
@@ -115,7 +115,7 @@ def run_agent_turn(
     try:
         loaded = load_mcp_tools(ctx, tools, transport_factory=transport_factory)
         result = run_loop(
-            client=get_client(audit=calls),
+            client=get_client(controls=TokenControls(ctx, transport_factory), audit=calls),
             role=role,
             system=f"{prompt}\nAssignments:\n{json.dumps(assignments)}\n",
             messages=[

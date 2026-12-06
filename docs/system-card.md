@@ -117,7 +117,7 @@ By design, **no tool releases a grade, publishes anything, sends email, changes 
 | Objective criteria marked by code (C20) | grading agent (C5) | T-04 | Planned |
 | Capability tokens and scopes, fixed MCP error codes, `store_proposed_grade` takes result IDs (C21, C32–C34) | `backend/mcp_server/`, `backend/identity/` (C2, E5) | T-05 | In review (E5 tokens #50; MCP server with the three grading-run tools #51) |
 | Sign-in with TOTP for instructors; re-auth for approvals (C27, C28) | `backend/identity/` (E4) | T-02, T-05 | Planned (sign-in and re-auth screens built, A1) |
-| Course pause and global kill switch (C30) | E10 | runaway or compromised agents | Planned |
+| Course pause and global kill switch (C30) | `backend/app/routes/controls.py`, `scripts/kill_switch.py` (E10) | runaway or compromised agents | Built (E10), in review |
 | Alerts over the audit log (C11) | E11 | probing, key overlap, mass full marks | Planned |
 | SBOM and AI-BOM in CI (R11) | E8 | supply-chain response | Built (#34); image findings fixed and logged in `docs/remediation-log.md` (E12, #52) |
 

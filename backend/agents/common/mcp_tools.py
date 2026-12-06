@@ -13,6 +13,7 @@ transport problems become E_AUTH (401) or E_INTERNAL, never exception text.
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from uuid import UUID
 
 import anyio
 import httpx2
@@ -20,6 +21,7 @@ from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from backend.agents.common.context import AgentContext
+from backend.llm.errors import Paused
 from backend.llm.types import ToolSpec
 
 log = logging.getLogger(__name__)
@@ -87,6 +89,34 @@ class McpTool:
         return body if isinstance(body, dict) else {"error": "E_INTERNAL"}
 
 
+def _ask(ctx: AgentContext, factory: TransportFactory | None, request=None):
+    """Open a session and run `request` in it. A refused token raises Paused."""
+    statuses: set[int] = set()
+
+    async def run():
+        async with _session(ctx, factory, statuses) as session:
+            return await request(session) if request else None
+
+    try:
+        return anyio.run(run)
+    except Exception:
+        if 401 in statuses:
+            raise Paused("the MCP server refused the agent's token") from None
+        raise
+
+
+class TokenControls:
+    """The pause check (C30) for agents without database access: before each model call, ask
+    the MCP server whether the token still works. Pausing revokes it."""
+
+    def __init__(self, ctx: AgentContext, factory: TransportFactory | None = None) -> None:
+        self._ctx = ctx
+        self._factory = factory
+
+    def raise_if_paused(self, _course_id: UUID | None) -> None:
+        _ask(self._ctx, self._factory)
+
+
 def load_mcp_tools(
     ctx: AgentContext,
     allowed: set[str] | frozenset[str],
@@ -97,11 +127,7 @@ def load_mcp_tools(
 
     C9 (runtime pinning) will hash this list against MCP_TOOLS_SHA256 here."""
 
-    async def fetch():
-        async with _session(ctx, transport_factory) as session:
-            return await session.list_tools()
-
-    listed = anyio.run(fetch)
+    listed = _ask(ctx, transport_factory, lambda session: session.list_tools())
     return {
         t.name: McpTool(
             ToolSpec(t.name, t.description or "", dict(t.input_schema)),

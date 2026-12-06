@@ -18,7 +18,7 @@ from backend.agents.grading.local_tools import GradingJob
 from backend.agents.grading.orchestrator import ACTOR, ROLE, run_grading
 from backend.common import audit
 from backend.common.service import create_service, serve
-from backend.db.models import CourseControl
+from backend.db.models import CapabilityToken, CourseControl
 from backend.db.session import SessionContext, session
 from backend.identity import tokens
 from backend.llm.client import get_client
@@ -43,9 +43,11 @@ class RunRequest(BaseModel):
 
 
 class RunGuards:
-    """The pause flags (C30) and the audit log (§8) for one run's model calls."""
+    """The pause flags (C30) and the audit log (§8) for one run's model calls. A revoked run
+    token counts as paused, so a quick resume doesn't revive the run."""
 
     def __init__(self, job: GradingJob) -> None:
+        self._run_id = job.run_id
         self._context = SessionContext("grading_run", course_id=job.course_id, run_id=job.run_id)
 
     def raise_if_paused(self, course_id: UUID | None) -> None:
@@ -57,7 +59,13 @@ class RunGuards:
                     )
                 ).all()
             )
-        if None not in flags or course_id not in flags or any(flags.values()):  # fail closed
+            live = db.scalar(
+                select(CapabilityToken.id)
+                .where(CapabilityToken.run_id == self._run_id, CapabilityToken.revoked_at.is_(None))
+                .limit(1)
+            )
+        known = None in flags and course_id in flags and live is not None
+        if not known or any(flags.values()):  # fail closed
             raise Paused("agents are paused")
 
     def model_call(self, record: ModelCallRecord) -> None:

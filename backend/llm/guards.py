@@ -1,8 +1,7 @@
 """Hooks the GuardedClient calls on every model call, with stand-in implementations (C1).
 
-The real implementations belong to other tasks and plug in through these protocols:
-pause switch from course_controls (E10, C30), budget caps (E9, C10) and the hash-chained
-audit log D6 (E6, §8). Until they land, get_client() uses the stand-ins below.
+The real pause checks (C30) are RunGuards (backend/agents/grading/service.py) and TokenControls
+(backend/agents/common/mcp_tools.py). Budget caps (E9, C10) still use the stand-in below.
 """
 
 import json

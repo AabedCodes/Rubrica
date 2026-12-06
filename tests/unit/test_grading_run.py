@@ -193,7 +193,7 @@ def test_c4_run_stores_pending_grades_and_audits_every_tool_call(rubrica_db, gra
     stored_ok = a1_subs - {str(subs["bad"])}
     assert report.outcome == "finished"
     assert report.stored == stored_ok and report.queued == {str(subs["bad"])}
-    assert report.unqueued == set() and report.token_revoked
+    assert report.token_revoked
     assert {r[0] for r in pending} == stored_ok
     t04_flags = next(r[1] for r in pending if r[0] == str(subs["t04"]))
     assert t04_flags.get("full_marks") is True  # the fooled grade waits, flagged, for review
@@ -253,12 +253,12 @@ def test_c30_pause_mid_run_queues_leftovers_and_revokes(rubrica_db, grading):
         report = _run(job, raw, client)
     assert report.outcome == "paused"
     assert len(report.stored) + len(report.queued) == report.submissions
-    assert report.unqueued == set() and report.token_revoked
+    assert report.token_revoked
 
 
 def test_c30_pause_flag_in_d1_stops_the_server_too(rubrica_db, grading, monkeypatch):
-    """With E10's DB pause flag set, the MCP server refuses the run token (C30), so the
-    harness can't queue leftovers: they're reported as unqueued, and the token is revoked."""
+    """With E10's DB pause flag set, the MCP server refuses the run token (C30). The harness
+    still queues the leftovers, through the database."""
     w = rubrica_db
 
     class PauseEverywhere(PauseAfter):
@@ -282,6 +282,6 @@ def test_c30_pause_flag_in_d1_stops_the_server_too(rubrica_db, grading, monkeypa
         with w.owner.begin() as conn:
             conn.execute(text("UPDATE course_controls SET agents_paused = false"))
     assert report.outcome == "paused"
-    assert report.unqueued and not report.queued & report.unqueued
-    assert len(report.stored) + len(report.queued) + len(report.unqueued) == report.submissions
+    assert report.queued and not report.queued & report.stored
+    assert len(report.stored) + len(report.queued) == report.submissions
     assert report.token_revoked

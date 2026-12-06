@@ -67,7 +67,7 @@ def chat(
         assignments = _assignments(db, member)
     result = agent_turns.ask(ACTOR, "student_delegate", member, body.message, key, assignments)
 
-    outcome = result["outcome"]
+    outcome = result["outcome"]  # "paused" if agents were paused meanwhile: no reply then
     reply = result["text"] if outcome == "answered" else LIMIT_REPLY
     with session(ROLE, member.context()) as db:
         agent_turns.audit_model_calls(db, member, ACTOR, result["model_calls"])

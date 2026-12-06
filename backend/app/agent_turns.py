@@ -90,7 +90,11 @@ def ask(
             "history": memory.get(key),
             "assignments": assignments,
         }
-        return internal.ask_agent(agent, turn)
+        result = internal.ask_agent(agent, turn)
+        with session(ROLE, member.context()) as db:
+            if paused(db, course_id):  # paused while the model was answering
+                result["outcome"] = "paused"
+        return result
     except (OSError, ValueError) as error:
         log.error("%s unavailable: %s", agent, type(error).__name__)
         raise ApiError("internal") from None
