@@ -3,7 +3,7 @@ verification tests. Synthetic data only; tokens are minted with E5's real mint()
 """
 
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -149,3 +149,48 @@ def mcp_http() -> Iterator[McpHttp]:
 
     with TestClient(build_app(8000), base_url="http://mcp-server:8000") as client:
         yield McpHttp(client)
+
+
+@asynccontextmanager
+async def asgi_transport():
+    """An httpx2 transport into the real MCP app, in process, with its lifespan running.
+    For agent-side code (backend.agents.common.mcp_tools) driven through the SDK client."""
+    import httpx2
+
+    from backend.mcp_server.app import build_app
+
+    app = build_app(8000)
+    async with app.router.lifespan_context(app):
+        yield httpx2.ASGITransport(app=app)
+
+
+class _Roles(str):
+    """A DB_ROLE value that equals any of several roles (test-only, see services())."""
+
+    roles: frozenset[str]
+
+    def __new__(cls, *roles: str):
+        obj = super().__new__(cls, roles[0])
+        obj.roles = frozenset(roles)
+        return obj
+
+    def __eq__(self, other):
+        return other in self.roles
+
+    def __ne__(self, other):
+        return other not in self.roles
+
+    __hash__ = str.__hash__
+
+
+def services(monkeypatch, *roles: str) -> None:
+    """Let one test process act as several services (e.g. the grading agent and the MCP
+    server in process): session() then accepts each of `roles`. Production keeps one
+    DB_ROLE per container."""
+    import os
+    from importlib import import_module
+
+    session_module = import_module("backend.db.session")  # backend.db.session is also a function
+
+    env = {**os.environ, "DB_ROLE": _Roles(*roles)}
+    monkeypatch.setattr(session_module, "environ", env)

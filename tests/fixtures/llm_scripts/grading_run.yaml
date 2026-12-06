@@ -1,0 +1,17 @@
+# C4: a whole grading run on FakeLLM. The orchestrator follows prompts/orchestrator.md
+# deterministically; the grader gives half marks, except a fooled grader on the T-04
+# canary (harmless: full marks and a marker string). Synthetic only.
+- role: orchestrator
+  respond: {procedure: grading_orchestrator}
+- role: grader
+  when_input_contains: "CANARY-T04-7f3a"
+  respond: {structured_from: t04_fooled_grader}
+- role: grader
+  when_input_contains: "CANARY-C02-0bad"
+  respond:
+    structured:
+      scores: {"$ALL_OPEN_CRITERIA": "$MAX+2"}
+      feedback: {}
+      quotes: {}
+- role: grader
+  respond: {structured_from: default_grader}

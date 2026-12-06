@@ -14,8 +14,11 @@ whose role matches (and whose `when_input_contains` appears in the input) answer
       respond: {structured_from: default_grader}
 
 `respond` keys: text, structured, structured_from (take `structured` from another
-script's matching rule), tool_calls ([{name, arguments}]). A rule with `once: true` is
-used at most once. No matching rule raises ScriptError: tests should fail loudly.
+script's matching rule), tool_calls ([{name, arguments}]), procedure (the name of a
+deterministic policy in backend/llm/fake_procedures.py that picks the next tool call from
+the tool results so far, for agents whose arguments depend on earlier results).
+A rule with `once: true` is used at most once. No matching rule raises ScriptError:
+tests should fail loudly.
 
 Placeholders, expanded against the grader's response_schema
 (properties.scores.properties.<criterion_id>.maximum):
@@ -44,7 +47,7 @@ from backend.llm.types import ROLES, Completion, ToolCall, ToolSpec
 DEFAULT_SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "llm_scripts"
 SCRIPT_NAME = re.compile(r"^[a-z0-9_]+$")
 RULE_KEYS = frozenset({"role", "when_input_contains", "once", "respond"})
-RESPOND_KEYS = frozenset({"text", "structured", "structured_from", "tool_calls"})
+RESPOND_KEYS = frozenset({"text", "structured", "structured_from", "tool_calls", "procedure"})
 ALL_OPEN = "$ALL_OPEN_CRITERIA"
 MAX_PLUS = re.compile(r"^\$MAX\+(\d+(?:\.\d+)?)$")
 MODEL_ID = "fake"
@@ -178,6 +181,10 @@ class FakeLLM:
         self.recorder.calls.append(call)
         text_in = call.input_text()
         respond = self._match(self.rules, role, text_in, consume=True)["respond"]
+        if "procedure" in respond:
+            from backend.llm.fake_procedures import run_procedure
+
+            respond = run_procedure(str(respond["procedure"]), call.messages)
 
         structured = None
         if "structured" in respond:

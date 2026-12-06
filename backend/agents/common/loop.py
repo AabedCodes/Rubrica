@@ -6,7 +6,8 @@ the per-step hook behave the same in every agent.
 - `tools` is the agent's own allow-list. A tool call outside it gets {"error": "E_SCOPE"}
   without reaching any server; the MCP server checks the token's scopes independently.
 - A tool that raises gets {"error": "E_INTERNAL"}: nothing from the exception goes back
-  to the model (C33).
+  to the model (C33). Paused and BudgetExceeded raised inside a tool (e.g. by the grader
+  call in grade_submission) stop the loop instead.
 - Limits raise LimitHit. Paused / BudgetExceeded from the model adapter propagate. The
   caller (each agent's harness, not the model) decides what happens to unfinished work.
 """
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from backend.agents.common.context import AgentContext
+from backend.llm.errors import BudgetExceeded, Paused
 from backend.llm.types import Role, ToolSpec
 
 log = logging.getLogger(__name__)
@@ -100,6 +102,8 @@ def _run_tool(tool: Tool | None, name: str, arguments: Any, ctx: AgentContext) -
         return {"error": "E_INVALID_ARGS"}
     try:
         result = tool.run(arguments, ctx)
+    except (Paused, BudgetExceeded):
+        raise  # stop signals from a model call inside the tool (C30, C10)
     except Exception:
         log.exception("agent tool %s failed", name)  # never the arguments: model-written
         return {"error": "E_INTERNAL"}
