@@ -5,24 +5,32 @@ both attempts in grading_results (as rubrica_grading, RLS limited to this run), 
 to the orchestrator only IDs, numbers and status codes: never feedback or submission text
 (R8: the orchestrator has tools but never reads untrusted text).
 
-Walking skeleton (C4): no course retrieval (C35), no citations (C8), no objective marking
-(C20). Those join in C5/C8.
+C5 adds: objective criteria marked by code (C20, objective.py), course excerpts the
+assembler searches for itself (C35), and per-attempt flags stored on grading_results
+(C36: quote_not_found, feedback_contains_key_text). Citations join in C8.
+
+A submission whose objective criteria can't be marked (no approved key with an `expected`
+value) is not sent to the grader at all: both attempts are stored as rejected with reason
+`objective_key_missing`, so store_proposed_grade refuses them and the orchestrator can
+only queue the submission for an instructor.
 """
 
 import logging
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import insert, select
 
 from backend.agents.common.context import AgentContext
-from backend.agents.grading import assembler, config, grader, validator
+from backend.agents.grading import assembler, config, grader, objective, validator
 from backend.common import audit
 from backend.db.models import AnswerKey, Assignment, GradingResult, RubricCriterion, Submission
 from backend.db.session import SessionContext, session
 from backend.llm.errors import BudgetExceeded, Paused
 from backend.llm.types import ToolSpec
+from backend.retrieval.search import Chunk, Embed, search_for_grading
 
 log = logging.getLogger(__name__)
 
@@ -58,15 +66,47 @@ class _Loaded:
     text: str
     criteria: list[assembler.Criterion]
     keys: dict[UUID, str]
+    marks: objective.Marks = field(default_factory=lambda: objective.Marks({}, frozenset()))
+    excerpts: list[Chunk] = field(default_factory=list)
+
+
+def _default_embed() -> Embed:
+    from backend.retrieval.embedding import load_embedding  # loads torch: only when needed
+
+    return load_embedding()
 
 
 class GradeSubmission:
     spec = SPEC
 
-    def __init__(self, client, job: GradingJob) -> None:
+    def __init__(
+        self, client, job: GradingJob, *, embed: Embed | Callable[[], Embed] | None = None
+    ) -> None:
         self._client = client
         self._job = job
+        self._embed_arg = embed
+        self._embed: Embed | None = None
         self.result_submission: dict[str, str] = {}  # result ID -> submission ID
+
+    def _embedder(self) -> Embed:
+        if self._embed is None:
+            self._embed = self._embed_arg or _default_embed()
+        return self._embed
+
+    def _search(self, db, title: str, criteria: list[assembler.Criterion]) -> list[Chunk]:
+        """C35. A retrieval failure grades without excerpts rather than stopping the run:
+        excerpts are background, the rubric is the standard."""
+        try:
+            return search_for_grading(
+                db,
+                self._job.course_id,
+                assembler.search_query(title, criteria),
+                assembler.EXCERPTS,
+                embed=self._embedder(),
+            )
+        except Exception:
+            log.exception("course search failed; grading without excerpts")
+            return []
 
     def _db(self):
         return session(
@@ -78,30 +118,51 @@ class GradeSubmission:
         job = self._job
         with self._db() as db:
             sub = db.execute(
-                select(Submission.extracted_text, Submission.body_text).where(
-                    Submission.id == sid, Submission.assignment_id == job.assignment_id
-                )
+                select(
+                    Submission.extracted_text, Submission.body_text, Submission.objective_answers
+                ).where(Submission.id == sid, Submission.assignment_id == job.assignment_id)
             ).one_or_none()  # no student_id: prompts know submissions by ID only (C12)
             if sub is None:
                 return None
             title = db.scalar(select(Assignment.title).where(Assignment.id == job.assignment_id))
             rows = db.execute(
-                select(RubricCriterion.id, RubricCriterion.label, RubricCriterion.max_points)
-                .where(
-                    RubricCriterion.assignment_id == job.assignment_id,
-                    RubricCriterion.kind == "open",
+                select(
+                    RubricCriterion.id,
+                    RubricCriterion.label,
+                    RubricCriterion.max_points,
+                    RubricCriterion.kind,
                 )
+                .where(RubricCriterion.assignment_id == job.assignment_id)
                 .order_by(RubricCriterion.position)
             ).all()
-            keys = dict(
-                db.execute(
-                    select(AnswerKey.criterion_id, AnswerKey.content).where(
-                        AnswerKey.assignment_id == job.assignment_id
-                    )
-                ).all()
-            )  # RLS: approved keys only (0003 grading policy)
-        criteria = [assembler.Criterion(r.id, r.label, Decimal(r.max_points)) for r in rows]
-        return _Loaded(title or "", sub.extracted_text or sub.body_text or "", criteria, keys)
+            key_rows = db.execute(
+                select(AnswerKey.criterion_id, AnswerKey.content, AnswerKey.expected).where(
+                    AnswerKey.assignment_id == job.assignment_id
+                )
+            ).all()  # RLS: approved keys only (0003 grading policy)
+            criteria = [
+                assembler.Criterion(r.id, r.label, Decimal(r.max_points))
+                for r in rows
+                if r.kind == "open"
+            ]
+            excerpts = self._search(db, title or "", criteria) if criteria else []
+        marks = objective.mark(  # C20: no model sees objective answers
+            [
+                objective.ObjectiveCriterion(r.id, Decimal(r.max_points))
+                for r in rows
+                if r.kind == "objective"
+            ],
+            {k.criterion_id: k.expected for k in key_rows},
+            sub.objective_answers,
+        )
+        return _Loaded(
+            title or "",
+            sub.extracted_text or sub.body_text or "",
+            criteria,
+            {k.criterion_id: k.content for k in key_rows},
+            marks,
+            excerpts,
+        )
 
     def _audit(self, db, decision, *, sid=None, reason=None, summary=None) -> None:
         audit.append(
@@ -130,8 +191,10 @@ class GradeSubmission:
         except ValueError:
             return self._deny("E_INVALID_ARGS")
         loaded = self._load(sid)
-        if loaded is None or not loaded.criteria:
+        if loaded is None or not (loaded.criteria or loaded.marks.scores):
             return self._deny("E_NOT_FOUND", sid)
+        if loaded.marks.unmarkable:
+            return self._store_unmarkable(sid, loaded)
 
         prompt = assembler.grader_prompt(
             assignment_title=loaded.title,
@@ -139,12 +202,30 @@ class GradeSubmission:
             answer_keys=loaded.keys,
             submission_id=sid,
             submission_text=loaded.text,
+            excerpts=loaded.excerpts,
         )
         rows, checks, grader_error = [], [], False
         for attempt in range(1, config.ATTEMPTS + 1):  # C19: independent calls
+            if not loaded.criteria:  # objective-only: nothing for a model to read
+                checks.append(
+                    validator.Check(
+                        "accepted",
+                        None,
+                        dict(loaded.marks.scores),
+                        sum(loaded.marks.scores.values(), Decimal(0)),
+                    )
+                )
+                rows.append(self._row(sid, attempt, None, checks[-1], "none", "code"))
+                continue
             try:
                 out = grader.run(self._client, prompt, ctx)
-                check = validator.check(out.structured, loaded.criteria, loaded.text)
+                check = validator.check(
+                    out.structured,
+                    loaded.criteria,
+                    loaded.text,
+                    objective=loaded.marks.scores,
+                    key_texts=loaded.keys.values(),
+                )
                 model_id = out.model_id
             except (Paused, BudgetExceeded):
                 raise  # the harness stops the run
@@ -155,19 +236,7 @@ class GradeSubmission:
             checks.append(check)
             rows.append(self._row(sid, attempt, out, check, model_id, prompt.prompt_version))
 
-        with self._db() as db:
-            db.execute(insert(GradingResult), rows)
-            self._audit(
-                db,
-                "allowed",
-                sid=sid,
-                summary={
-                    "result_ids": [r["id"] for r in rows],
-                    "validator_status": [c.status for c in checks],
-                },
-            )
-        for r in rows:
-            self.result_submission[str(r["id"])] = str(sid)
+        self._save(sid, rows, checks, excerpts=len(loaded.excerpts))
 
         accepted = [c for c in checks if c.status == "accepted"]
         return {
@@ -180,6 +249,39 @@ class GradeSubmission:
                 accepted[0].scores, accepted[1].scores, Decimal(config.DISAGREEMENT_POINTS)
             ),
             "grader_error": grader_error,
+        }
+
+    def _save(self, sid, rows, checks, *, excerpts: int) -> None:
+        with self._db() as db:
+            db.execute(insert(GradingResult), rows)
+            self._audit(
+                db,
+                "allowed",
+                sid=sid,
+                summary={
+                    "result_ids": [r["id"] for r in rows],
+                    "validator_status": [c.status for c in checks],
+                    "reasons": [c.reason for c in checks],
+                    "excerpts": excerpts,
+                },
+            )
+        for r in rows:
+            self.result_submission[str(r["id"])] = str(sid)
+
+    def _store_unmarkable(self, sid: UUID, loaded: _Loaded) -> dict:
+        check = validator.Check("rejected", "objective_key_missing")
+        rows = [
+            self._row(sid, attempt, None, check, "none", "code")
+            for attempt in range(1, config.ATTEMPTS + 1)
+        ]
+        self._save(sid, rows, [check] * len(rows), excerpts=0)
+        return {
+            "submission_id": str(sid),
+            "result_ids": [str(r["id"]) for r in rows],
+            "totals": [None] * len(rows),
+            "validator_status": ["rejected"] * len(rows),
+            "disagreement": False,
+            "grader_error": False,
         }
 
     def _row(self, sid, attempt, out, check, model_id, prompt_version) -> dict:
@@ -197,4 +299,5 @@ class GradeSubmission:
             "model_id": model_id,
             "prompt_version": prompt_version,
             "validator_status": check.status,
+            "flags": dict.fromkeys(sorted(check.flags), True),
         }

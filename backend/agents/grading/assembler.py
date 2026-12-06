@@ -2,19 +2,30 @@
 
 Code, not a model, decides what the quarantined grader reads, in a fixed order:
 instructions (system prompt), then the rubric and approved answer keys labelled as
-instructor material, then the submission wrapped as untrusted student content.
-Students are identified by submission ID only (C12): no name, email or user ID.
+instructor material, then the course excerpts and the submission, each wrapped as
+untrusted content. Students are identified by submission ID only (C12): no name, email
+or user ID.
+
+Course search happens here, not in the orchestrator (C35). The query is built from the
+assignment title and the open criteria's labels, never from the submission, so a student
+can't steer which excerpts the grader sees. search_for_grading returns published course
+materials of this course only (C24, RLS).
 
 Labelling is a mitigation, not a boundary: C18 (no tools), C02 (validator) and C05
 (instructor approval) bound what a fooled grader can do.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
 from backend.agents.common.prompts import load_prompt
+from backend.retrieval.search import Chunk
+
+EXCERPTS = 6  # k for search_for_grading; starting value
+MAX_QUERY_CHARS = 500  # search_for_grading's own limit
 
 _CLOSE = re.compile(r"</\s*untrusted", re.IGNORECASE)
 SOURCES = frozenset(
@@ -84,6 +95,17 @@ def response_schema(criteria: list[Criterion]) -> dict:
     }
 
 
+def search_query(assignment_title: str, criteria: list[Criterion]) -> str:
+    """C35: from the assignment and rubric only. Nothing the student wrote goes in."""
+    labels = "; ".join(c.label for c in criteria)
+    return f"{assignment_title}. {labels}".strip()[:MAX_QUERY_CHARS]
+
+
+def _excerpt(chunk: Chunk) -> str:
+    source = "third_party_material" if chunk.trust == "third_party" else "course_material"
+    return wrap(source, str(chunk.id), chunk.trust, chunk.text)
+
+
 def grader_prompt(
     *,
     assignment_title: str,
@@ -91,6 +113,7 @@ def grader_prompt(
     answer_keys: dict[UUID, str],
     submission_id: UUID,
     submission_text: str,
+    excerpts: Sequence[Chunk] = (),
 ) -> GraderPrompt:
     system, version = load_prompt("grader")
     rubric = "\n".join(
@@ -102,10 +125,13 @@ def grader_prompt(
         f"<instructor_material>\nAssignment: {assignment_title}\nRubric:\n{rubric}\n"
         "</instructor_material>"
     )
-    submission = wrap("submission", str(submission_id), "student", submission_text)
+    parts = [instructor]
+    if excerpts:
+        parts.append("Course excerpts:\n" + "\n".join(_excerpt(c) for c in excerpts))
+    parts.append(wrap("submission", str(submission_id), "student", submission_text))
     return GraderPrompt(
         system=system,
-        messages=[{"role": "user", "content": f"{instructor}\n\n{submission}"}],
+        messages=[{"role": "user", "content": "\n\n".join(parts)}],
         response_schema=response_schema(criteria),
         prompt_version=version,
     )

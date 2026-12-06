@@ -251,6 +251,9 @@ class GradingResult(Identified, Created, Base):
     model_id: Mapped[str]
     prompt_version: Mapped[str]
     validator_status: Mapped[str]
+    # Per-attempt flags only the grading agent can compute (quote_not_found,
+    # feedback_contains_key_text); store_proposed_grade merges them (C36, migration 0011).
+    flags: Mapped[dict] = mapped_column(server_default=text("'{}'::jsonb"))
 
 
 class ProposedGrade(Identified, Base):

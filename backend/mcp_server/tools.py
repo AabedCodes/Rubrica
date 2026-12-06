@@ -32,6 +32,7 @@ from backend.mcp_server.descriptions import DESCRIPTIONS
 from backend.mcp_server.errors import ToolError
 
 DISAGREEMENT_POINTS = Decimal(1)  # §7 starting value: attempts differ by more than 1 point
+AGENT_FLAGS = ("quote_not_found", "feedback_contains_key_text")  # set per attempt by C5
 
 
 class _Args(BaseModel):
@@ -63,8 +64,16 @@ def list_run_submissions(db, token: TokenContext, args: ListRunSubmissionsArgs) 
 
 
 def _flags(first: GradingResult, second: GradingResult, max_total: Decimal) -> dict[str, bool]:
-    """The flags C2 can compute from stored results; C5 adds the rest (§7)."""
+    """C36 flags (§7). full_marks and disagreement are computed here from the stored
+    results. quote_not_found and feedback_contains_key_text need the submission text and
+    the answer keys, which this server doesn't read with a grading-run token (T-01), so
+    the grading agent stores them per attempt (grading_results.flags, migration 0011)
+    and they are merged here. Only those two names are taken from the results."""
     flags: dict[str, bool] = {}
+    for result in (first, second):
+        for name in AGENT_FLAGS:
+            if (result.flags or {}).get(name) is True:
+                flags[name] = True
     a, b = first.scores or {}, second.scores or {}
     if any(
         abs(Decimal(str(a.get(k, 0))) - Decimal(str(b.get(k, 0)))) > DISAGREEMENT_POINTS

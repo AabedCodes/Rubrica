@@ -106,7 +106,7 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `blog_chunks` | D4 | `id, course_id, origin (post\|comment), origin_id, author_id, trust (instructor\|untrusted), text, embedding vector(384)` |
 | `submissions` | D1 | `id, assignment_id, student_id, body_text, objective_answers jsonb (criterion_id → answer), file_ref, sha256, extracted_text, submitted_at` |
 | `grading_runs` | — | `id, assignment_id, started_by, status, started_at, ended_at` |
-| `grading_results` | D5 | `id, run_id, submission_id, attempt (1\|2), scores jsonb, total, feedback, quotes jsonb, model_id, prompt_version, validator_status, created_at` |
+| `grading_results` | D5 | `id, run_id, submission_id, attempt (1\|2), scores jsonb, total, feedback, quotes jsonb, model_id, prompt_version, validator_status, flags jsonb (per-attempt §7 flags only the grading agent can compute), created_at` |
 | `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at` |
 | `web_snapshots` | D7 | `id, submission_id, url, final_url, fetched_at, sha256, text, status` |
 | `citation_verdicts` | D5 | `id, snapshot_id, result_id, claim, verdict (supports\|does_not_support\|unrelated\|unreadable)` |
@@ -299,6 +299,13 @@ A rejected attempt is stored with `validator_status = rejected` and a reason cod
 **Citations** are extracted by code, not by a model (`agents/grading/citations.py`): every `http(s)` URL in the extracted text, at most 5 per submission, and the sentence around each URL as the claim. A model never decides which address the fetcher visits.
 
 **Flags** stored on `proposed_grades.flags` and shown on the review screen (C36): `full_marks`, `disagreement` (the two attempts differ by more than one point on any criterion; starting value, tune it), `quote_not_found`, `citation_not_supported` (any verdict other than `supports`), `feedback_contains_key_text` (C23 check run on feedback), `outlier` (computed when the review screen loads: total more than two standard deviations from the assignment mean).
+
+Where each flag is computed:
+
+- `full_marks` and `disagreement`: by `store_proposed_grade` from the two stored results.
+- `quote_not_found` and `feedback_contains_key_text`: by the grading agent's validator, per attempt, stored in `grading_results.flags`. `store_proposed_grade` copies only these two names into `proposed_grades.flags`. The MCP server can't compute them itself, because it reads no answer keys with a grading-run token (T-01).
+- `citation_not_supported`: added in C8.
+- `outlier`: at read time.
 
 ---
 

@@ -32,6 +32,7 @@ from backend.db.session import SessionContext, session
 from backend.identity import tokens
 from backend.llm.client import get_client
 from backend.llm.errors import BudgetExceeded, Paused
+from backend.retrieval.search import Embed
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ def run_grading(
     client=None,
     mcp_url: str = DEFAULT_MCP_URL,
     transport_factory: TransportFactory | None = None,
+    embed: Embed | None = None,
 ) -> RunReport:
     client = client or get_client()
     db_ctx = SessionContext("grading_run", course_id=job.course_id, run_id=job.run_id)
@@ -128,7 +130,7 @@ def run_grading(
         token=token,
         on_step=write_transcript,
     )
-    grade = GradeSubmission(client, job)
+    grade = GradeSubmission(client, job, embed=embed)
     mcp = load_mcp_tools(ctx, config.MCP_TOOLS, transport_factory=transport_factory)
     tools = {name: _Tracked(tool, report, grade) for name, tool in mcp.items()}
     tools["grade_submission"] = grade

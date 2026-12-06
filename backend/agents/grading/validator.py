@@ -4,13 +4,21 @@ Plain code between the quarantined grader and everything else. The criteria and 
 maximums come from the database (passed in by the caller), never from the grader's reply.
 
 Rules 1–4 reject the attempt; rule 5 (a quote not found verbatim) only sets the
-`quote_not_found` flag; rule 6: the total is computed here, any model total is ignored.
+`quote_not_found` flag; rule 6: the total is computed here from the open scores plus the
+code-marked objective scores (C20), and any model total is ignored.
+
+Flags computed here (C36): `quote_not_found`, and `feedback_contains_key_text` when any
+feedback string shares an 8-word shingle with an approved answer key (the C23 check).
+`full_marks` and `disagreement` are computed from the stored results by
+store_proposed_grade; `outlier` by the review screen.
 """
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
+from backend.agents.common import key_overlap
 from backend.agents.grading.assembler import Criterion
 
 MAX_FEEDBACK_CHARS = 1000
@@ -44,7 +52,14 @@ def _score(value) -> Decimal | None:
         return None
 
 
-def check(structured, criteria: list[Criterion], submission_text: str) -> Check:
+def check(
+    structured,
+    criteria: list[Criterion],
+    submission_text: str,
+    *,
+    objective: Mapping[str, Decimal] | None = None,
+    key_texts: Iterable[str] = (),
+) -> Check:
     # Rule 1: the shape, with no extra keys.
     if not isinstance(structured, dict) or set(structured) != TOP_KEYS:
         return _reject("bad_shape")
@@ -81,11 +96,15 @@ def check(structured, criteria: list[Criterion], submission_text: str) -> Check:
         if any(_norm(q) not in haystack for q in items):
             flags.add("quote_not_found")
 
-    # Rule 6: the total is computed by code (objective criteria join here in C5).
+    if any(key_overlap.overlaps(text, key_texts) for text in feedback.values()):
+        flags.add("feedback_contains_key_text")
+
+    # Rule 6: the total is computed by code: open scores plus objective marks (C20).
+    every = {**parsed, **dict(objective or {})}
     return Check(
         status="accepted",
-        scores=parsed,
-        total=sum(parsed.values(), Decimal(0)),
+        scores=every,
+        total=sum(every.values(), Decimal(0)),
         flags=frozenset(flags),
     )
 
