@@ -44,6 +44,8 @@ tests/verification/
   conftest.py          # fixtures
   framework.py         # @verification, registry, result capture
   test_T01_*.py … test_T36_*.py
+  test_T38_coding_assistant_rules.py   # B7: new M2 threat
+  test_T41_ci_permissions.py           # B7: new M2 threat
 scripts/verify_report.py   # turns results.json into report.md and matrix_rows.csv
 ```
 

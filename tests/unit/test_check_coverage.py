@@ -59,8 +59,9 @@ def test_report_only_still_fails_on_metadata_errors(monkeypatch):
 
 def test_registered_ids_exist_in_the_real_register():
     threats = cc.load_threats()
-    assert len(threats) == 37
-    assert sum(t["level"] in ("Critical", "High") for t in threats.values()) == 29
+    # M1: T-01..T-37 (29 Critical/High). B7 added T-38..T-48; only T-38 is High.
+    assert len(threats) == 48
+    assert sum(t["level"] in ("Critical", "High") for t in threats.values()) == 30
     _, _, errors = cc.check(threats, cc.load_registry(), cc.plan_owners())
     assert errors == []
 
