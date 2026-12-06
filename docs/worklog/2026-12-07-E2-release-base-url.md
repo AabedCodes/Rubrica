@@ -27,6 +27,10 @@
 
 none
 
+## CI fix
+
+The `secrets` check failed on a fake test password in an old commit of E4 (#64): CI scans every branch. This PR carries the same `.gitleaksignore` line and remediation row 13 as #64.
+
 ## Evidence
 
 `docker compose config` resolves `APP_BASE_URL` to port 8080 by default and to 18080 with `WEB_PORT=18080`.
