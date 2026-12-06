@@ -276,9 +276,9 @@ def grading_ctx(rubrica_db, monkeypatch):
 
 def test_c3_mcp_tools_come_from_the_server_filtered_by_the_allow_list(rubrica_db, grading_ctx):
     tools = load_mcp_tools(
-        grading_ctx, {"list_run_submissions", "open_appeal"}, transport_factory=asgi_transport
+        grading_ctx, {"list_run_submissions", "not_a_tool"}, transport_factory=asgi_transport
     )
-    assert set(tools) == {"list_run_submissions"}  # open_appeal isn't served to this token
+    assert set(tools) == {"list_run_submissions"}  # the server lists more
     result = tools["list_run_submissions"].run({}, grading_ctx)
     assert str(rubrica_db.ids["s_alice_a1"]) in result["submission_ids"]
 

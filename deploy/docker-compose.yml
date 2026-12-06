@@ -107,10 +107,11 @@ services:
   # ------------------------------------------------------------ 3 Student chat agent
   chat-agent:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "chat-agent"]  # placeholder
+    command: ["python", "-m", "backend.agents.chat.service"]
     networks: [internal, llm-egress]
     environment:
       <<: *agent-env
+      LLM_FAKE_SCRIPT: chat_demo    # only read when LLM_PROVIDER=fake
     secrets:
       - service_auth_web
       - llm_api_key
@@ -174,6 +175,10 @@ services:
   # ------------------------------------------------------------ 6 MCP server
   mcp-server:
     <<: *backend
+    build:                          # search_course_material embeds the query (C6)
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+      target: embedding
     command: ["python", "-m", "backend.mcp_server.app"]
     networks: [internal]
     environment:

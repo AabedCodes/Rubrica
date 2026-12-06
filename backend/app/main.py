@@ -1,7 +1,8 @@
 """Process 1, the web app: /api and the built React app (E4; 01-interfaces.md §2, §10).
 
-Run with `python -m backend.app.main`. One process only: the sign-in limits and used TOTP
-codes live in its memory. Add a router to ROUTERS to add routes; it is served under /api.
+Run with `python -m backend.app.main`. One process only: the sign-in limits, used TOTP
+codes and recent chat turns live in its memory. Add a router to ROUTERS to add
+routes; it is served under /api.
 """
 
 import logging
@@ -16,12 +17,12 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
 from backend.app.errors import ApiError, error_response
-from backend.app.routes import auth, courses
+from backend.app.routes import auth, chat, courses
 from backend.app.security import security_middleware
 from backend.identity.tokens import TokenMaskFilter
 
 FRONTEND = Path("/app/frontend_dist")
-ROUTERS = (auth.router, courses.router)
+ROUTERS = (auth.router, courses.router, chat.router)
 
 
 class ReactApp(StaticFiles):

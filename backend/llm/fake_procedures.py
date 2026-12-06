@@ -67,8 +67,17 @@ def grading_orchestrator(messages: list[dict]) -> dict:
     return {"text": "Run finished."}
 
 
+def chat_assistant(messages: list[dict]) -> dict:
+    """Search the course for the student's latest message, then answer."""
+    asked = max(i for i, m in enumerate(messages) if m.get("role") == "user")
+    if not _calls_and_results(messages[asked:]):
+        return _call("search_course_material", {"query": messages[asked]["content"][:500], "k": 3})
+    return {"text": "Here is what the course material says."}
+
+
 PROCEDURES: dict[str, Callable[[list[dict]], dict[str, Any]]] = {
     "grading_orchestrator": grading_orchestrator,
+    "chat_assistant": chat_assistant,
 }
 
 

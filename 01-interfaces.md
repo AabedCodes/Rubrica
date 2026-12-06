@@ -130,7 +130,7 @@ Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chu
 | Role | Used by | May do |
 |---|---|---|
 | `rubrica_owner` | migrations only | everything; never used at runtime |
-| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors) |
+| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23) |
 | `rubrica_ingest` | 5 | materials (read), material_chunks and blog_chunks (insert) |
 | `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. No access to blog tables |
 | `rubrica_mcp` | 6 | read D2–D5 through RLS (never answer_keys for student tokens); read grading_results; insert proposed_grades (pending only), appeals, drafts, grade_change_proposals, manual_queue, audit_log; **no** update of `status` to `released` |
@@ -201,9 +201,9 @@ Served by the MCP server (process 6) over Streamable HTTP on the internal networ
 
 | Tool | Scope holders | Arguments | Returns | Side effect |
 |---|---|---|---|---|
-| `search_course_material` | `student_delegate`, `instructor_delegate` | `query: str (≤ 500 chars)`, `k: int (1–8)` | chunks with `source_label`, `trust`, `material_id` | none |
+| `search_course_material` | `student_delegate`, `instructor_delegate` | `query: str (≤ 500 chars)`, `k: int (1–8)` | chunks with `text`, `source_label`, `trust` (the §10.2 chat values), `material_id` | none |
 | `get_my_feedback` | `student_delegate` | `assignment_id: uuid` | the student's released scores and feedback | none |
-| `open_appeal` | `student_delegate` | `submission_id: uuid`, `reason_text: str (≤ 2000)` | `appeal_id` | inserts an appeal for the token's student only |
+| `open_appeal` | `student_delegate` | `submission_id: uuid`, `reason_text: str (≤ 2000)` | `appeal_id` | inserts an appeal for the token's student only; one undecided appeal per submission. The chat agent refuses a `reason_text` that isn't the student's own words |
 | `get_assignment` | `instructor_delegate` | `assignment_id: uuid` | assignment and rubric criteria | none |
 | `list_appeals` | `instructor_delegate` | `status?: open\|proposed` | appeals for the token's course | none |
 | `draft_assignment` | `instructor_delegate` | title, instructions, criteria list | `draft_id` | inserts a draft |

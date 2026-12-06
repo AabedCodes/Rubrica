@@ -87,7 +87,7 @@ def dispatch(token: TokenContext, name: str, raw_args: Any) -> CallOutcome:
     try:
         with session(DB_ROLE, token.session_context()) as db:
             result = tool.fn(db, token, args)
-            _audit(db, token, name, "allowed", args=logged_args, summary=result)
+            _audit(db, token, name, "allowed", args=logged_args, summary=tool.summary(result))
     except ToolError as e:
         return _deny(token, name, e.code, args=logged_args)
     except Exception:

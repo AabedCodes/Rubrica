@@ -8,7 +8,7 @@ to the harness, the token is revoked), C21 (the token never reaches a model), C1
 """
 
 from contextlib import contextmanager
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import delete, insert, text
@@ -63,6 +63,8 @@ def _run_world(w):
         )
         for kind, body in BODIES.items():
             student, sub = uuid4(), uuid4()
+            if kind == "plain":
+                sub = UUID(int=sub.int >> 8)  # runs go in ID order: always grade this one first
             students[kind], subs[kind] = student, sub
             conn.execute(
                 insert(User).values(

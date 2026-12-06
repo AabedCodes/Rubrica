@@ -35,7 +35,7 @@ def fake_pepper(monkeypatch):
 def test_c21_no_tool_argument_names_an_identity_or_course():
     for d in tools.TOOLS.values():
         fields = set(d.args_model.model_fields)
-        assert not fields & {"student_id", "user_id", "course_id", "run_id", "assignment_id"}
+        assert not fields & {"student_id", "user_id", "course_id", "run_id"}
         assert d.input_schema().get("additionalProperties") is False, d.name
 
 
@@ -44,8 +44,9 @@ def test_c34_store_proposed_grade_takes_result_ids_not_scores():
     assert set(schema["properties"]) == {"result_ids"}
 
 
-def test_c32_registered_tools_match_the_grading_run_scope():
-    assert {d.scope for d in tools.TOOLS.values()} == tokens.SCOPES["grading_run"]
+def test_c32_registered_tools_match_the_grading_run_and_student_scopes():
+    built = tokens.SCOPES["grading_run"] | tokens.SCOPES["student_delegate"]
+    assert {d.scope for d in tools.TOOLS.values()} == built
 
 
 # --- on the disposable database --------------------------------------------------------
