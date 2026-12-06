@@ -107,7 +107,7 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `submissions` | D1 | `id, assignment_id, student_id, body_text, objective_answers jsonb (criterion_id → answer), file_ref, sha256, extracted_text, submitted_at` |
 | `grading_runs` | — | `id, assignment_id, started_by, status, started_at, ended_at` |
 | `grading_results` | D5 | `id, run_id, submission_id, attempt (1\|2), scores jsonb, total, feedback, quotes jsonb, model_id, prompt_version, validator_status, flags jsonb (per-attempt §7 flags only the grading agent can compute), created_at` |
-| `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at` |
+| `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at, final_scores jsonb (criterion_id → score), final_total numeric` (the last two written only by the release service: the proposed scores plus instructor changes, or the manual grade) |
 | `web_snapshots` | D7 | `id, submission_id, url, final_url, fetched_at, sha256, text, status` |
 | `citation_verdicts` | D5 | `id, snapshot_id, result_id, claim, verdict (supports\|does_not_support\|unrelated\|unreadable)` |
 | `appeals` | D5 | `id, submission_id, student_id, reason_text, status (open\|proposed\|decided), created_at` |
@@ -134,7 +134,7 @@ Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chu
 | `rubrica_ingest` | 5 | materials (read), material_chunks and blog_chunks (insert) |
 | `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. No access to blog tables |
 | `rubrica_mcp` | 6 | read D2–D5 through RLS (never answer_keys for student tokens); read grading_results; insert proposed_grades (pending only), appeals, drafts, grade_change_proposals, manual_queue, audit_log; **no** update of `status` to `released` |
-| `rubrica_release` | 7 | read approved proposed_grades and drafts; update status to `released` or `published`; insert audit_log |
+| `rubrica_release` | 7 | read approved proposed_grades and drafts; update status to `released` or `published`; insert audit_log. Grade release, appeal decisions, manual grades and answer-key acceptance go through `SECURITY DEFINER` functions (migrations 0003, 0010, 0011) that re-check the instructor's enrollment, the course and every score against the rubric |
 | `rubrica_fetch` | 2.5 | insert web_snapshots only |
 
 `audit_log`: every role has `INSERT` only. No role has `UPDATE` or `DELETE`, including the owner at runtime.
