@@ -1,6 +1,6 @@
 # §9 Lessons learned and contribution log
 
-**Status: draft (A10), as of 2026-11-28.** Owner: A. Each member adds their own five lines and one lesson. The contribution log is regenerated from `git log`, PRs reviewed and report sections written before submission, never filled from memory.
+**Status: draft (A10), as of 2026-12-05.** Owner: A. Each member adds their own five lines and one lesson. The contribution log is regenerated from `git log`, PRs reviewed and report sections written before submission, never filled from memory.
 
 ## 9.1 What each member built (five lines) and one lesson
 
@@ -11,13 +11,13 @@ Built:
 2. **Browser layer of C07:** `SafeMarkdown` and a lint rule that fails CI on any HTML sink (A3, merged #15).
 3. **Screens:**
    - walking skeleton (A2, merged #16);
-   - review screen with invisible characters marked and audited score changes (A5, in review #17);
-   - confirmation screens, audit view and pause (A7), and chat, appeals, blog and materials (A6), both on mocks, committed.
+   - review screen with invisible characters marked and audited score changes (A5, merged #17; follow-ups #30);
+   - confirmation screens, audit view and pause (A7, merged #23), and chat, appeals, blog and materials (A6, merged #24), both on mocks until the routes exist.
 4. **Measurement:**
-   - the BO2 blind sample and comparison script (A4, in review #20);
-   - the BO1–BO5 script (A9, committed);
-   - the Playwright set-up for the T-09 and T-10 browser tests (A8 prep, committed; not yet run).
-5. **Contracts and governance:** the §10 API contract proposal (#18); the system card and disclosure statement (A10, #19); these §7–§9 drafts.
+   - the BO2 blind sample and comparison script (A4, merged #20) and the blind hand grades (in review #53);
+   - the BO1–BO5 script (A9, merged #21);
+   - Playwright and the T-09 and T-10 browser tests (A8, merged #25; verification tests in review #44).
+5. **Contracts and governance:** the §10 API contract proposals (#18, #31); the system card and disclosure statement (A10, #19); these §7–§9 drafts (#32).
 
 Lesson: `TODO(A)`, in your own words. Candidates from the worklogs:
 - **Invisible characters (A5):** an AI coding assistant silently wrote invisible characters into source code (its editing tool turned `\u` escapes into the real characters). A lint rule caught it, and the reviewer checklist now says to look.
@@ -46,14 +46,14 @@ Lesson: `TODO(A)`, in your own words. Candidates from the worklogs:
 
 ## 9.3 Contribution log
 
-Regenerate from `git log`, PRs and the worklog index at the end: `TODO(A)`.
+Generated from GitHub on 5 Dec (`gh pr list --state all`, 44 PRs), never from memory. Regenerate before submission: `TODO(A)`. "Reviewed" counts PRs by someone else on which the member left an approval, a change request or a review comment.
 
-| Member | PRs authored (so far) | PRs reviewed | Worklog entries | Report sections drafted |
+| Member | PRs authored | PRs reviewed | Worklog entries | Report sections drafted |
 |---|---|---|---|---|
-| A | #14, #15, #16 (merged); #17, #18, #19, #20 (open); A6, A7, A8, A9 and this branch (local) | `TODO` | A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, X (§10) | §7, §8, §9 drafts |
-| B | `TODO` | `TODO` | `TODO` | |
-| C | `TODO` | `TODO` | `TODO` | |
-| D | #11, #12, #13 (merged), … `TODO` | `TODO` | D4, D5, D7, D8 | `TODO` |
-| E | #1, #9 (merged); #7, #8 (open); merged #14–#16 | `TODO` | E1, E2, E3, E7, E14, X | §4, §5, §6 drafts (#8) |
+| A | merged: #14–#21, #23–#25, #30–#32, #39; open: #44, #53; closed: #45 (landed through #52) | 9: #22, #28, #43, #47–#52 | A1–A10 (12 entries), X: §10 proposals, role claim, cross-spawn | §7, §8, §9 drafts |
+| B | open: #47, #49, #50, plus C's #48 and #51 (opened from B's account on the shared B/C machine) | none recorded on GitHub yet | B1, B4, B8 | `TODO(B)` |
+| C | C1 (#48) and C2 (#51), opened from B's account; commits are C's | none recorded on GitHub yet | none on `main` yet (C1 in #48, C2 in #51) | `TODO(C)` |
+| D | merged: #10–#13, #40–#42; open: #46 | 8: #7–#9, #27, #33–#35, #38 | D1, D3–D8 (11 entries; D10 in #46) | `TODO(D)` |
+| E | merged: #1, #7–#9, #22, #27, #28, #33–#35, #38, #43, #52 | 22, including every A PR | E1, E2, E3, E7, E8, E12, E14; X: role claims, worklog convention, handover, CI unblock | §4, §5, §6 drafts |
 
 AI assistance is disclosed per PR (template) and per worklog entry. `TODO(E)`: summarise it from the SC-51 tool table in `docs/ai-assisted-development.md` (#8).

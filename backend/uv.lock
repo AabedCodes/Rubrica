@@ -839,6 +839,7 @@ dependencies = [
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pypdf" },
+    { name = "pyyaml" },
     { name = "sqlalchemy" },
 ]
 
@@ -866,6 +867,7 @@ requires-dist = [
     { name = "pgvector", specifier = "==0.4.1" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.2.9" },
     { name = "pypdf", specifier = "==7.1.0" },
+    { name = "pyyaml", specifier = "==6.0.4" },
     { name = "safetensors", marker = "extra == 'embedding'", specifier = "==0.8.0" },
     { name = "sqlalchemy", specifier = "==2.0.41" },
     { name = "torch", marker = "extra == 'embedding'", specifier = "==2.10.0", index = "https://download.pytorch.org/whl/cpu" },

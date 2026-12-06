@@ -17,7 +17,7 @@ import importlib
 import json
 import os
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -158,13 +158,19 @@ def _needs(module: str, task: str) -> Any:
 
 
 @pytest.fixture
-def fake_llm() -> Callable[[str], Any]:
-    """fake_llm("script_name") installs FakeLLM with a script and returns its recorder (C1)."""
+def fake_llm() -> Iterator[Callable[[str], Any]]:
+    """fake_llm("script_name") installs FakeLLM with a script and returns its recorder (C1).
+
+    The installed fake is removed after the test, so scripts never leak between tests.
+    """
     llm = _needs("backend.llm.fake", "C1: FakeLLM")
     installer = getattr(llm, "install_for_test", None)
     if installer is None:
         pytest.skip("backend.llm.fake has no install_for_test(script) yet (C1)")
-    return installer
+    yield installer
+    reset = getattr(llm, "reset_for_test", None)
+    if reset is not None:
+        reset()
 
 
 @pytest.fixture

@@ -59,10 +59,10 @@ endif
 pins: ## Check that actions, images and lockfiles are pinned
 	python3 scripts/check_pins.py . || python scripts/check_pins.py .
 
-# Throwaway PostgreSQL for RLS and verification tests (B1, B4). Same pinned
-# image as deploy/docker-compose.yml; trust auth, loopback only, no volume.
+# Throwaway PostgreSQL for RLS and verification tests (B1, B4). Matches the upstream
+# pgvector pin in db-tests CI; trust auth, loopback only, no volume.
 TESTDB_PORT  ?= 55432
-TESTDB_IMAGE := pgvector/pgvector@sha256:508c5290cda481d4f5f846446a26e9c1b804766828a394a5861de1b348a18b4c
+TESTDB_IMAGE := pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
 VERIFY_OUT   := build/verification
 RUNS         ?= 10
 
