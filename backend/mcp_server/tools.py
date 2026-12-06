@@ -101,6 +101,15 @@ def store_proposed_grade(db, token: TokenContext, args: StoreProposedGradeArgs) 
         raise ToolError("E_INVALID_ARGS")
     if "rejected" in (first.validator_status, second.validator_status):
         raise ToolError("E_INVALID_ARGS")  # only the manual queue is left for this submission
+    # One proposal per submission, even for parallel calls: the count below and the insert
+    # run under a lock on the submission ID, held until this transaction ends.
+    db.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"proposed_grade:{first.submission_id}", 0)
+            )
+        )
+    )
     already = db.scalar(
         select(func.count())
         .select_from(ProposedGrade)

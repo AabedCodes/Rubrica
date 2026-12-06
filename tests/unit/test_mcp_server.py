@@ -6,13 +6,18 @@ the pepper is a fake CANARY-T19 value. Argument canaries use CANARY-C33-xxxx mar
 """
 
 import json
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import ExitStack
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import NullPool, create_engine, func, select, text
+from sqlalchemy.orm import Session
 
 from backend.identity import tokens
 from backend.mcp_server import tools, wrapper
+from backend.mcp_server.errors import ToolError
 from tests.support import mcp as support
 
 FAKE_PEPPER = b"CANARY-T19-c2b9"
@@ -164,6 +169,39 @@ def test_c34_a_second_proposal_for_the_same_submission_is_refused(mcp, graded_pa
     assert not mcp.call(token, "store_proposed_grade", {"result_ids": [str(r1), str(r2)]}).is_error
     again = mcp.call(token, "store_proposed_grade", {"result_ids": [str(r1), str(r2)]})
     assert again.body == {"error": "E_INVALID_ARGS"}
+
+
+def test_c34_parallel_proposals_for_one_submission_store_only_one(mcp, graded_pair):
+    """The second call must wait for the first transaction, then see its row."""
+    sub, r1, r2 = graded_pair()
+    token = mcp.token()
+    args = tools.StoreProposedGradeArgs(result_ids=[r1, r2])
+
+    ctx = token.session_context()
+    # The test pool holds one connection per role. The second call needs its own engine,
+    # or it would wait for a connection and the test would pass without the lock.
+    own_engine = create_engine(mcp.world.engines_for("rubrica_mcp").url, poolclass=NullPool)
+
+    def store():
+        with Session(own_engine) as db, db.begin():
+            for name in ("actor_kind", "course_id", "run_id"):
+                value = str(getattr(ctx, name))
+                db.execute(select(func.set_config(f"rubrica.{name}", value, True)))
+            return tools.store_proposed_grade(db, token, args)
+
+    with ThreadPoolExecutor(1) as pool:
+        with mcp.world.as_role("rubrica_mcp", ctx) as db:
+            tools.store_proposed_grade(db, token, args)  # stored, not committed yet
+            second = pool.submit(store)
+            with pytest.raises(FutureTimeout):
+                second.result(timeout=1)
+        with pytest.raises(ToolError, match="E_INVALID_ARGS"):
+            second.result(timeout=10)
+    with mcp.world.owner.connect() as conn:
+        stored = conn.scalar(
+            text("SELECT count(*) FROM proposed_grades WHERE submission_id = :s"), {"s": sub}
+        )
+    assert stored == 1
 
 
 @pytest.mark.parametrize("bad", ["same_twice", "one_id", "three_ids"])

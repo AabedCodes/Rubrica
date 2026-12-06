@@ -91,6 +91,15 @@ The full outputs were shown to the humans in the session before `uv add`. `backe
 - `make lint` is clean. `make test`: 126 passed, 109 skipped. Full suite with `RUBRICA_D1_TEST_PORT`: 234 passed, 1 skipped (network). `check_pins`: PASS.
 - `make up` (with `WEB_PORT=18080 MAILPIT_UI_PORT=18025` because the default ports are taken on this machine): `rubrica-mcp-server-1` is healthy. A POST to `http://mcp-server:8000/mcp` from the chat-agent container with no token returned `401 {"error": "E_AUTH"}`.
 
+## Review follow-up (2026-12-06)
+
+Review of #51 (@JoudyElGayar) found a race: `store_proposed_grade` counted existing proposed grades and then inserted, so two parallel calls could both store one.
+
+- **Fix:** it now takes `pg_advisory_xact_lock` on the submission ID before the count. The lock is released when the transaction ends.
+- **Alternative rejected:** a unique constraint on `proposed_grades.submission_id`. It needs a migration, and D's release work may want more than one row per submission (for example, after a rejected grade).
+- **Test:** `test_c34_parallel_proposals_for_one_submission_store_only_one`. A second call waits for the first transaction, then gets `E_INVALID_ARGS`. It fails without the lock.
+- **AI assistance:** Claude Code (Claude Opus 5.5) wrote the fix, the test and this note.
+
 ## Open items
 
 - C6/C7 add the delegate tools (`search_course_material`, `get_my_feedback`, `open_appeal` and the instructor tools) through the same `ToolDef` registry. Each one changes the C17 snapshot.
