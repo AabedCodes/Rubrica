@@ -266,6 +266,10 @@ class ProposedGrade(Identified, Base):
     approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     approved_at: Mapped[datetime | None]
     released_at: Mapped[datetime | None]
+    # Scores the student sees, written only by the release service (0011, D3):
+    # the proposed scores plus any instructor change, or the manual grade.
+    final_scores: Mapped[dict | None]
+    final_total: Mapped[Decimal | None]
 
 
 class WebSnapshot(Identified, Base):
