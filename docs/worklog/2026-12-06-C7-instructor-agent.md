@@ -45,11 +45,12 @@ The chat and instructor agents share `backend/agents/common/turn.py`; their rout
 - `tests/authz/test_c7_instructor.py`: proposal rules, access by other users, drafts, key replacement, the appeal form, pause. The agent never sees a transcript (T-35), an answer key or a student's name.
 - `tests/unit/test_release_service.py`: every release action needs the key; only `web` and `release` hold it in Compose.
 - `make lint` passed; `make test` with the test database: 406 passed, 4 skipped (front-end tests did not run here).
-- Not run yet in the running stack: it needs the new secret first.
+- In the running stack with the fake model and the seeded `CANARY-T02-062e` appeal: the agent proposed 5 of 5; accepting without re-auth got 401 and the grade stayed 2; after re-auth it became 5. From inside `instructor-agent`, `service_auth_release` is absent and its own key gets 401 from `release`.
+- The first start failed because the new secret file was missing and Docker made an empty folder in its place. `make up` now stops first and `make secrets` replaces that folder.
 
 ## Open items
 
-- **Everyone:** run `make secrets` before the next `make up`; it adds `service_auth_release` and keeps the rest.
+- **Everyone:** run `make secrets` before the next `make up`; it adds `service_auth_release` and keeps the rest. A database seeded before this PR needs reseeding from empty for the T-02 appeal (its grade has no `final_scores`).
 - **D:** routes for approve, publish, upload and the manual queue. No route changes a draft assignment's due date, and none closes an appeal without a proposal.
 - **A:** no chat screen for the instructor agent yet.
 - **C10:** live runs for T-02. **C9:** tool pinning for this agent.
