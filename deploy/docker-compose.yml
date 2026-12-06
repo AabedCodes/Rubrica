@@ -50,7 +50,7 @@ services:
       context: ..
       dockerfile: deploy/backend.Dockerfile
       target: web
-    command: ["python", "-m", "backend.common.placeholder", "web"]  # placeholder
+    command: ["python", "-m", "backend.app.main"]
     networks: [internal]            # reached from the host only through edge
     environment:
       <<: *backend-env
@@ -221,6 +221,7 @@ services:
       - db_mcp_password
       - db_release_password
       - db_fetch_password
+      - totp_encryption_key        # `make totp` (E4) runs in this one-off container
     depends_on:
       db: { condition: service_healthy }
 

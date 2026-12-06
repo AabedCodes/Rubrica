@@ -32,6 +32,7 @@ All model calls use the scripted fake model (`LLM_PROVIDER=fake`) until the team
 | `make up` / `make down` | Start / stop the Compose stack | E |
 | `make secrets` | Create random Docker secrets under `secrets/` | E |
 | `make seed` | Load synthetic users, courses and submissions | D |
+| `make totp` | Create TOTP keys for the demo instructors, shown once for an authenticator app; run after `make seed` | E |
 | `make test` | Run the test suite | all |
 | `make verify` | Run `tests/verification/` and write `docs/verification/report.md` | B |
 | `make sbom` | Merged CycloneDX SBOM + AI-BOM | E |
