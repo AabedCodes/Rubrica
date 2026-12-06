@@ -13,6 +13,7 @@ import asyncio
 import json as jsonlib
 from dataclasses import dataclass, field
 from http.cookies import SimpleCookie
+from secrets import token_urlsafe
 from typing import Any
 from uuid import UUID
 
@@ -25,7 +26,7 @@ from backend.db.models import User
 from backend.identity import limits, sessions, totp
 from backend.identity.passwords import hash_password
 
-PASSWORD = "CANARY-T19-e4a1"  # noqa: S105 (fake; synthetic users only)
+PASSWORD = token_urlsafe(12)  # new each run; synthetic users only
 _FERNET = Fernet(Fernet.generate_key())
 
 
