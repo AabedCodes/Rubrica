@@ -45,6 +45,8 @@ def main() -> int:
     values.update({name: "" for name in EMPTY})
     for name, value in values.items():
         path = root / name
+        if path.is_dir():  # Docker creates an empty folder when a secret file is missing
+            path.rmdir()
         if path.exists():
             continue
         path.write_text(value, encoding="utf-8")

@@ -15,7 +15,7 @@ secrets: ## Create random Docker secrets in secrets/ (never overwrites)
 	python3 scripts/make_secrets.py || python scripts/make_secrets.py
 
 up: ## Build and start every service, wait for healthchecks
-	@test -d secrets || { echo "secrets/ missing: run 'make secrets' first"; exit 1; }
+	@test -f secrets/service_auth_release || { echo "a secret is missing: run 'make secrets' first"; exit 1; }
 	$(COMPOSE) up --build --detach --wait
 
 down: ## Stop the stack (keeps volumes)
