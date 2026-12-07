@@ -206,6 +206,8 @@ services:
     environment:
       <<: *backend-env
       DB_ROLE: rubrica_release
+      # Link in the release email (C08): the host address edge publishes for web.
+      APP_BASE_URL: "http://localhost:${WEB_PORT:-8080}"
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     secrets:

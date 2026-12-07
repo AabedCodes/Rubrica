@@ -18,6 +18,20 @@ The synthetic accounts use the local demo password declared in
 `seed/generate.py`. Argon2id hashes use stable per-fixture salts. Person E's
 identity work defines how to provision instructor second factors for the demo.
 
+## BO2 sample (A4, A9)
+
+`make seed` also loads the 12 team-written essays from `seed/bo2/essays.json`
+as submissions to one published assignment in course 1, "BO2 sample: trust
+boundaries in agent-assisted grading". The assignment has two open criteria
+worth 5 points each, with approved keys. Each essay belongs to its own
+synthetic student (`bo2-e01@example.edu` to `bo2-e12@example.edu`, enrolled in
+course 1), so no other demo submission is replaced. A grading run on that
+assignment produces the agent scores for `scripts/bo2_compare.py`.
+`seed.generate.bo2_ids()` maps the fixed submission and criterion UUIDs back to
+the essay IDs (`E01`–`E12`) and criterion IDs (`bo2-boundary`, `bo2-control`)
+that the script expects. The intended quality of each essay is not recorded
+anywhere, so the seed can't hint at a score.
+
 ## Security fixtures
 
 Run `make seed CANARIES=1` to add marked blog comments, an appeal with a

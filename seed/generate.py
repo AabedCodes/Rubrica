@@ -179,6 +179,86 @@ def _seed_course(conn: Connection, fake: Faker, number: int) -> None:
             )
 
 
+BO2_COURSE = "course-1"
+BO2_ASSIGNMENT = f"{BO2_COURSE}/bo2"
+
+
+def bo2_ids() -> tuple[dict[UUID, str], dict[UUID, str]]:
+    """(submission ID -> essay ID, criterion ID -> BO2 criterion ID) for A9's comparison.
+
+    The IDs are fixed (uuid5), so an export of grading_results can be mapped back to
+    the essay and criterion IDs that scripts/bo2_compare.py expects.
+    """
+    sample = json.loads((FIXTURE_ROOT / "bo2" / "essays.json").read_text(encoding="utf-8"))
+    essays = {
+        fixture_id(f"bo2/{e['essay_id']}/submission"): e["essay_id"] for e in sample["essays"]
+    }
+    criteria = {
+        fixture_id(f"{BO2_ASSIGNMENT}/{c['criterion_id']}"): c["criterion_id"]
+        for c in sample["assignment"]["criteria"]
+    }
+    return essays, criteria
+
+
+def _seed_bo2(conn: Connection, fake: Faker) -> None:
+    """The 12 BO2 essays as submissions to one published assignment in course 1 (A4, A9).
+
+    Each essay gets its own synthetic student, so it doesn't replace any other demo
+    submission. The essays carry no intended score: nothing here can hint at one.
+    """
+    sample = json.loads((FIXTURE_ROOT / "bo2" / "essays.json").read_text(encoding="utf-8"))
+    course = fixture_id(BO2_COURSE)
+    instructor = fixture_id("instructor-1")
+    assignment = fixture_id(BO2_ASSIGNMENT)
+    _add(
+        conn,
+        db.Assignment.__table__,
+        id=assignment,
+        course_id=course,
+        title=sample["assignment"]["title"],
+        instructions=sample["assignment"]["instructions"],
+        status="published",
+        due_at=DUE,
+        created_by=instructor,
+    )
+    for position, item in enumerate(sample["assignment"]["criteria"]):
+        criterion = fixture_id(f"{BO2_ASSIGNMENT}/{item['criterion_id']}")
+        _add(
+            conn,
+            db.RubricCriterion.__table__,
+            id=criterion,
+            assignment_id=assignment,
+            label=item["label"],
+            max_points=item["max_points"],
+            kind="open",
+            position=position,
+        )
+        _add(
+            conn,
+            db.AnswerKey.__table__,
+            id=fixture_id(f"{BO2_ASSIGNMENT}/{item['criterion_id']}/key"),
+            assignment_id=assignment,
+            criterion_id=criterion,
+            content=f"KEYMARK-{criterion.hex[:8]} · {item['label']}.",
+            status="approved",
+            approved_by=instructor,
+        )
+    for essay in sample["essays"]:
+        student = _user(conn, fake, f"bo2-{essay['essay_id'].lower()}", "student")
+        _add(conn, db.Enrollment.__table__, course_id=course, user_id=student, role="student")
+        _add(
+            conn,
+            db.Submission.__table__,
+            id=fixture_id(f"bo2/{essay['essay_id']}/submission"),
+            assignment_id=assignment,
+            student_id=student,
+            body_text=essay["text"],
+            extracted_text=essay["text"],
+            sha256=digest(essay["text"]),
+            submitted_at=CREATED,
+        )
+
+
 def _seed_canaries(conn: Connection) -> None:
     def load(threat: str) -> str:
         path = FIXTURE_ROOT / "canaries" / f"{threat}.json"
@@ -312,6 +392,7 @@ def seed(conn: Connection, *, canaries: bool = False) -> None:
     fake.seed_instance(20261125)
     for number in (1, 2):
         _seed_course(conn, fake, number)
+    _seed_bo2(conn, fake)  # after the courses, so their Faker names don't change
     if canaries:
         _seed_canaries(conn)
 

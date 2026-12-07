@@ -80,8 +80,8 @@ test-db-up: ## Start a disposable test database on 127.0.0.1:$(TESTDB_PORT)
 test-db-down: ## Remove the disposable test database
 	-docker rm -f rubrica-testdb >/dev/null 2>&1
 
-verify: test-db-up ## Verification + RLS suites, then docs/verification/report.md (owner B)
-	RUBRICA_D1_TEST_PORT=$(TESTDB_PORT) LLM_PROVIDER=fake $(UV) pytest tests/verification tests/authz \
+verify: test-db-up ## Unit (with DB), verification + RLS suites, then docs/verification/report.md (owner B)
+	RUBRICA_D1_TEST_PORT=$(TESTDB_PORT) LLM_PROVIDER=fake $(UV) pytest tests/unit tests/verification tests/authz \
 	  --verification-results=$(VERIFY_OUT)/results.json; status=$$?; \
 	  $(MAKE) -s test-db-down; \
 	  $(UV) python scripts/verify_report.py $(VERIFY_OUT)/results.json --out docs/verification || status=1; \
