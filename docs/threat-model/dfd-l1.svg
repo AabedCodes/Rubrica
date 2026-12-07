@@ -1,0 +1,275 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2700 1580" width="2700" height="1580" font-family="Lato, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Rubrica DFD Level 1 (M2)</title>
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="a13806f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#13806f"/></marker><marker id="s13806f" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M10,1 L1,5 L10,9 z" fill="#13806f"/></marker><marker id="ac47a1c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#c47a1c"/></marker><marker id="sc47a1c" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M10,1 L1,5 L10,9 z" fill="#c47a1c"/></marker><marker id="ad14b35" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#d14b35"/></marker><marker id="sd14b35" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M10,1 L1,5 L10,9 z" fill="#d14b35"/></marker><marker id="a5b6272" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#5b6272"/></marker><marker id="s5b6272" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M10,1 L1,5 L10,9 z" fill="#5b6272"/></marker><marker id="a1f2430" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1f2430"/></marker><marker id="s1f2430" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M10,1 L1,5 L10,9 z" fill="#1f2430"/></marker></defs>
+<rect x="1420" y="200" width="400" height="260" rx="14" fill="none" stroke="#d14b35" stroke-width="3" stroke-dasharray="14 9"/>
+<text x="1570" y="184" font-size="19" font-weight="bold" fill="#d14b35" letter-spacing="3">PRIVILEGED CONTEXT</text>
+<rect x="1880" y="580" width="400" height="180" rx="14" fill="none" stroke="#d14b35" stroke-width="3" stroke-dasharray="14 9"/>
+<text x="1884" y="564" font-size="19" font-weight="bold" fill="#d14b35" letter-spacing="3">PRIVILEGED CONTEXT</text>
+<rect x="1400" y="1210" width="440" height="170" rx="14" fill="none" stroke="#d14b35" stroke-width="3" stroke-dasharray="14 9"/>
+<text x="1404" y="1404" font-size="19" font-weight="bold" fill="#d14b35" letter-spacing="3">PRIVILEGED CONTEXT</text>
+<polyline points="350,50 350,1380" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="600,420 980,420" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="1830,20 1830,175" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="2280,425 2660,425" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="1400,835 2280,835" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="1400,1030 1850,1030" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="2320,1030 2320,1390" fill="none" stroke="#5b6272" stroke-width="3" stroke-dasharray="12 9"/>
+<polyline points="300,135 400,135" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="300,650 400,650" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="400,685 300,685" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="300,1210 400,1210" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="400,1245 300,1245" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="530,110 620,110" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="620,165 530,165" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="530,760 1950,760 1950,720" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)" marker-start="url(#sd14b35)"/>
+<polyline points="530,1170 2050,1170 2050,1160" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)" marker-start="url(#sc47a1c)"/>
+<polyline points="530,1300 1440,1300" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="940,125 1040,125" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="1040,150 940,150" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="940,180 990,180 990,295 1040,295" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="860,200 860,280" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="700,200 700,460" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="960,340 960,390 1460,390 1460,340" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="900,340 900,460" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="680,550 680,640" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="780,640 780,550" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="870,550 870,820" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="920,550 920,995 900,995" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1340,110 1400,110 1400,265 1450,265" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="1340,300 1450,300" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="1540,340 1540,480 1340,480" fill="none" stroke="#13806f" stroke-width="2.6" marker-end="url(#a13806f)"/>
+<polyline points="1530,240 1530,130" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1680,130 1680,240" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1740,75 1920,75" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1920,112 1740,112" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1780,270 1920,270" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1920,308 1780,308" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1750,340 1750,520 2320,520" fill="none" stroke="#13806f" stroke-width="2.6" marker-end="url(#a13806f)" marker-start="url(#s13806f)"/>
+<polyline points="2470,480 2470,370" fill="none" stroke="#13806f" stroke-width="2.6" marker-end="url(#a13806f)" marker-start="url(#s13806f)"/>
+<polyline points="2220,650 2420,650 2420,570" fill="none" stroke="#13806f" stroke-width="2.6" marker-end="url(#a13806f)" marker-start="url(#s13806f)"/>
+<polyline points="1780,1275 2290,1275 2290,550 2320,550" fill="none" stroke="#13806f" stroke-width="2.6" marker-end="url(#a13806f)" marker-start="url(#s13806f)"/>
+<polyline points="1600,340 1600,860" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1690,860 1690,340" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1950,720 1950,790 1760,790 1760,860" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="1790,860 1790,810 2010,810 2010,720" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="900,855 1300,855 1300,915 1420,915" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="900,1015 1350,1015 1350,945 1420,945" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1820,925 1920,925" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)" marker-start="url(#sd14b35)"/>
+<polyline points="1460,970 1460,1100 1340,1100" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1920,1130 1340,1130" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1040,1115 560,1115 560,230 650,230 650,200" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1040,495 1015,495 1015,215 900,215 900,200" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="1560,1250 1560,970" fill="none" stroke="#c47a1c" stroke-width="2.6" marker-end="url(#ac47a1c)"/>
+<polyline points="1660,970 1660,1250" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="2000,970 2000,1060" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="2100,1060 2100,970" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="2220,1090 2380,1090" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="2220,1145 2345,1145 2345,1275 2380,1275" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<polyline points="1780,1320 2380,1320" fill="none" stroke="#d14b35" stroke-width="2.6" marker-end="url(#ad14b35)"/>
+<circle cx="350" cy="50" r="17" fill="#5b6272"/>
+<text x="350" y="51" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">1</text>
+<circle cx="350" cy="665" r="17" fill="#5b6272"/>
+<text x="350" y="666" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">2</text>
+<circle cx="600" cy="420" r="17" fill="#5b6272"/>
+<text x="600" y="421" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">14</text>
+<circle cx="1830" cy="20" r="17" fill="#5b6272"/>
+<text x="1830" y="21" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">10</text>
+<circle cx="2280" cy="425" r="17" fill="#5b6272"/>
+<text x="2280" y="426" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">9</text>
+<circle cx="2280" cy="835" r="17" fill="#5b6272"/>
+<text x="2280" y="836" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">8</text>
+<circle cx="1400" cy="1030" r="17" fill="#5b6272"/>
+<text x="1400" y="1031" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">8</text>
+<circle cx="2320" cy="1030" r="17" fill="#5b6272"/>
+<text x="2320" y="1031" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">11</text>
+<rect x="60" y="90" width="240" height="90" fill="white" stroke="#d14b35" stroke-width="3"/>
+<text x="180.0" y="121" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">E3  Blog commenter</text>
+<text x="180.0" y="149" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(student, optional)</text>
+<rect x="60" y="620" width="240" height="90" fill="white" stroke="#c47a1c" stroke-width="3"/>
+<text x="180.0" y="651" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">E2  Instructor</text>
+<text x="180.0" y="679" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(browser, React app)</text>
+<rect x="60" y="1180" width="240" height="90" fill="white" stroke="#c47a1c" stroke-width="3"/>
+<text x="180.0" y="1211" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">E1  Student</text>
+<text x="180.0" y="1239" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(browser, React app)</text>
+<rect x="400" y="60" width="130" height="1290" rx="65.0" fill="#f1f2f5" stroke="#d14b35" stroke-width="3.5"/>
+<text x="465.0" y="676" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">11</text>
+<text x="465.0" y="705" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">Edge</text>
+<text x="465.0" y="734" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">proxy</text>
+<rect x="620" y="70" width="320" height="130" rx="65.0" fill="#f1f2f5" stroke="#c47a1c" stroke-width="3.5"/>
+<text x="780.0" y="106" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">1  Web app and API</text>
+<text x="780.0" y="135" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(audit view,</text>
+<text x="780.0" y="164" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">manual-queue screen)</text>
+<rect x="740" y="280" width="240" height="60" fill="#e8ebf1"/>
+<line x1="740" y1="280" x2="980" y2="280" stroke="#c47a1c" stroke-width="3"/>
+<line x1="740" y1="340" x2="980" y2="340" stroke="#c47a1c" stroke-width="3"/>
+<text x="860.0" y="310" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D12  Job queue</text>
+<rect x="620" y="460" width="320" height="90" rx="45.0" fill="#f1f2f5" stroke="#d14b35" stroke-width="3.5"/>
+<text x="780.0" y="491" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">5  Ingestion</text>
+<text x="780.0" y="519" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(chunk, embed)</text>
+<rect x="620" y="640" width="200" height="90" rx="45.0" fill="#f1f2f5" stroke="#d14b35" stroke-width="3.5"/>
+<text x="720.0" y="671" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">5.1  Parser</text>
+<text x="720.0" y="699" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(no network)</text>
+<rect x="620" y="820" width="280" height="70" fill="#e8ebf1"/>
+<line x1="620" y1="820" x2="900" y2="820" stroke="#c47a1c" stroke-width="3"/>
+<line x1="620" y1="890" x2="900" y2="890" stroke="#c47a1c" stroke-width="3"/>
+<text x="760.0" y="855" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D3  Course material index</text>
+<rect x="620" y="960" width="280" height="70" fill="#e8ebf1"/>
+<line x1="620" y1="960" x2="900" y2="960" stroke="#d14b35" stroke-width="3"/>
+<line x1="620" y1="1030" x2="900" y2="1030" stroke="#d14b35" stroke-width="3"/>
+<text x="760.0" y="995" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D4  Blog index</text>
+<rect x="1040" y="80" width="300" height="90" fill="#e8ebf1"/>
+<line x1="1040" y1="80" x2="1340" y2="80" stroke="#c47a1c" stroke-width="3"/>
+<line x1="1040" y1="170" x2="1340" y2="170" stroke="#c47a1c" stroke-width="3"/>
+<text x="1190.0" y="111" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D2  Assignments,</text>
+<text x="1190.0" y="139" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">rubrics, keys</text>
+<rect x="1040" y="260" width="300" height="70" fill="#e8ebf1"/>
+<line x1="1040" y1="260" x2="1340" y2="260" stroke="#c47a1c" stroke-width="3"/>
+<line x1="1040" y1="330" x2="1340" y2="330" stroke="#c47a1c" stroke-width="3"/>
+<text x="1190.0" y="295" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D1  Submissions</text>
+<rect x="1040" y="440" width="300" height="80" fill="#e8ebf1"/>
+<line x1="1040" y1="440" x2="1340" y2="440" stroke="#c47a1c" stroke-width="3"/>
+<line x1="1040" y1="520" x2="1340" y2="520" stroke="#c47a1c" stroke-width="3"/>
+<text x="1190.0" y="466" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D11  Manual</text>
+<text x="1190.0" y="494" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">grading queue</text>
+<rect x="1040" y="1080" width="300" height="70" fill="#e8ebf1"/>
+<line x1="1040" y1="1080" x2="1340" y2="1080" stroke="#d14b35" stroke-width="3"/>
+<line x1="1040" y1="1150" x2="1340" y2="1150" stroke="#d14b35" stroke-width="3"/>
+<text x="1190.0" y="1115" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D6  Audit log</text>
+<rect x="1450" y="240" width="330" height="100" rx="50.0" fill="#f1f2f5" stroke="#13806f" stroke-width="3.5"/>
+<text x="1615.0" y="276" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">2  Grading agent</text>
+<text x="1615.0" y="304" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(orchestrator, assembler)</text>
+<rect x="1460" y="50" width="280" height="80" rx="40.0" fill="#f1f2f5" stroke="#d14b35" stroke-width="3.5"/>
+<text x="1600.0" y="76" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">10  Web egress</text>
+<text x="1600.0" y="104" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">proxy (web-proxy)</text>
+<rect x="1920" y="50" width="260" height="90" fill="white" stroke="#d14b35" stroke-width="3"/>
+<text x="2050.0" y="81" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">E4  Public web</text>
+<text x="2050.0" y="109" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(optional)</text>
+<rect x="1920" y="250" width="260" height="80" fill="#e8ebf1"/>
+<line x1="1920" y1="250" x2="2180" y2="250" stroke="#d14b35" stroke-width="3"/>
+<line x1="1920" y1="330" x2="2180" y2="330" stroke="#d14b35" stroke-width="3"/>
+<text x="2050.0" y="276" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D7  Web page</text>
+<text x="2050.0" y="304" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">snapshots</text>
+<rect x="2340" y="280" width="280" height="90" fill="white" stroke="#13806f" stroke-width="3"/>
+<text x="2480.0" y="311" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">8  LLM API</text>
+<text x="2480.0" y="339" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(provider)</text>
+<rect x="2320" y="480" width="320" height="90" rx="45.0" fill="#f1f2f5" stroke="#13806f" stroke-width="3.5"/>
+<text x="2480.0" y="511" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">9  LLM egress proxy</text>
+<text x="2480.0" y="539" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(llm-proxy)</text>
+<rect x="1910" y="620" width="310" height="100" rx="50.0" fill="#f1f2f5" stroke="#13806f" stroke-width="3.5"/>
+<text x="2065.0" y="656" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">4  Instructor</text>
+<text x="2065.0" y="684" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">agent</text>
+<rect x="1420" y="860" width="400" height="110" rx="55.0" fill="#f1f2f5" stroke="#d14b35" stroke-width="3.5"/>
+<text x="1620.0" y="901" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">6  MCP server</text>
+<text x="1620.0" y="929" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(gradebook and search)</text>
+<rect x="1920" y="880" width="300" height="90" fill="#e8ebf1"/>
+<line x1="1920" y1="880" x2="2220" y2="880" stroke="#d14b35" stroke-width="3"/>
+<line x1="1920" y1="970" x2="2220" y2="970" stroke="#d14b35" stroke-width="3"/>
+<text x="2070.0" y="911" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">D5  Grades, feedback,</text>
+<text x="2070.0" y="939" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">appeals</text>
+<rect x="1920" y="1060" width="300" height="100" rx="50.0" fill="#f1f2f5" stroke="#d14b35" stroke-width="3.5"/>
+<text x="2070.0" y="1096" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">7  Release</text>
+<text x="2070.0" y="1124" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">service</text>
+<rect x="1440" y="1250" width="340" height="100" rx="50.0" fill="#f1f2f5" stroke="#13806f" stroke-width="3.5"/>
+<text x="1610.0" y="1286" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">3  Student chat</text>
+<text x="1610.0" y="1314" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">agent</text>
+<rect x="2380" y="1060" width="260" height="90" fill="white" stroke="#d14b35" stroke-width="3"/>
+<text x="2510.0" y="1091" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">E5  Mail catcher</text>
+<text x="2510.0" y="1119" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(Mailpit)</text>
+<rect x="2380" y="1250" width="260" height="90" fill="white" stroke="#d14b35" stroke-width="3"/>
+<text x="2510.0" y="1281" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">E6  Browser view</text>
+<text x="2510.0" y="1309" font-size="24" fill="#1f2430" text-anchor="middle" dominant-baseline="middle">(replies, grades)</text>
+<text x="60" y="205" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">F2 blog comment →</text>
+<text x="60" y="595" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">→ F3, F22, F30</text>
+<text x="60" y="740" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">← F23, F31, F39</text>
+<text x="60" y="1155" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">→ F1, F18;  ← F40</text>
+<text x="540" y="30" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">F1–F3 in, F39, F40 out (via 11)</text>
+<text x="1050" y="742" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F22 request / F23 reply</text>
+<text x="700" y="1192" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F30 approval / F31 drafts</text>
+<text x="900" y="1282" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F18 question</text>
+<circle cx="1400" cy="1300" r="17" fill="#d14b35"/>
+<text x="1400" y="1301" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">4</text>
+<text x="945" y="40" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">F5 → D2;  F39 ← D2</text>
+<text x="985" y="250" font-size="21" fill="#c47a1c" text-anchor="end" dominant-baseline="middle" font-style="italic">F4</text>
+<text x="870" y="240" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F41 job</text>
+<text x="710" y="385" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F6, F7 uploads</text>
+<circle cx="700" cy="420" r="17" fill="#d14b35"/>
+<text x="700" y="421" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">14</text>
+<text x="1100" y="372" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F42 grading job</text>
+<text x="910" y="440" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F43</text>
+<text x="672" y="600" font-size="21" fill="#d14b35" text-anchor="end" dominant-baseline="middle" font-style="italic">F46 file</text>
+<text x="790" y="600" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F47 text</text>
+<text x="880" y="790" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F8 course chunks</text>
+<text x="930" y="930" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F9 blog</text>
+<text x="1410" y="137" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F11 rubric,</text>
+<text x="1410" y="163" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">answer key</text>
+<text x="1270" y="345" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F10 submission</text>
+<circle cx="1420" cy="300" r="17" fill="#d14b35"/>
+<text x="1420" y="301" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">3</text>
+<text x="1360" y="507" font-size="21" fill="#13806f" text-anchor="start" dominant-baseline="middle" font-style="italic">F2.8, F2.15</text>
+<text x="1360" y="533" font-size="21" fill="#13806f" text-anchor="start" dominant-baseline="middle" font-style="italic">failed / leftover</text>
+<text x="1540" y="160" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F12</text>
+<text x="1695" y="160" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F13</text>
+<circle cx="1680" cy="200" r="17" fill="#d14b35"/>
+<text x="1680" y="201" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">6</text>
+<text x="1760" y="40" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F44</text>
+<text x="1840" y="230" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F14 snapshot</text>
+<text x="1840" y="350" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F15 page text</text>
+<circle cx="1820" cy="308" r="17" fill="#d14b35"/>
+<text x="1820" y="309" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">6</text>
+<text x="1980" y="500" font-size="21" fill="#13806f" text-anchor="start" dominant-baseline="middle" font-style="italic">F36 prompt / completion</text>
+<text x="2485" y="452" font-size="21" fill="#13806f" text-anchor="start" dominant-baseline="middle" font-style="italic">F45</text>
+<text x="2300" y="630" font-size="21" fill="#13806f" text-anchor="start" dominant-baseline="middle" font-style="italic">F38</text>
+<text x="2300" y="700" font-size="21" fill="#13806f" text-anchor="start" dominant-baseline="middle" font-style="italic">F37</text>
+<text x="1590" y="597" font-size="21" fill="#d14b35" text-anchor="end" dominant-baseline="middle" font-style="italic">F16 proposed</text>
+<text x="1590" y="623" font-size="21" fill="#d14b35" text-anchor="end" dominant-baseline="middle" font-style="italic">grade, search</text>
+<text x="1700" y="597" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F17 course</text>
+<text x="1700" y="623" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">excerpts</text>
+<circle cx="1690" cy="460" r="17" fill="#d14b35"/>
+<text x="1690" y="461" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">13</text>
+<circle cx="2010" cy="760" r="17" fill="#d14b35"/>
+<text x="2010" y="761" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">7</text>
+<text x="1940" y="745" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">F24</text>
+<text x="2020" y="778" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">F25 appeals (list_appeals)</text>
+<text x="1000" y="838" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F26 course chunks</text>
+<text x="1000" y="998" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F27 blog chunks</text>
+<text x="1840" y="900" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F28</text>
+<text x="1470" y="1070" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F29 tool-call log</text>
+<text x="1760" y="1150" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F50 release audit</text>
+<text x="590" y="1095" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F48 audit view</text>
+<text x="1022" y="420" font-size="21" fill="#c47a1c" text-anchor="start" dominant-baseline="middle" font-style="italic">F49</text>
+<text x="1550" y="1150" font-size="21" fill="#c47a1c" text-anchor="end" dominant-baseline="middle" font-style="italic">F19 appeal, search</text>
+<text x="1675" y="1067" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F20 chunks,</text>
+<text x="1675" y="1093" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">own feedback</text>
+<circle cx="1660" cy="1210" r="17" fill="#d14b35"/>
+<text x="1660" y="1211" font-size="17" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="middle">5</text>
+<text x="1945" y="1015" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F32</text>
+<text x="2110" y="1015" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F33 status</text>
+<text x="2228" y="1112" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F34 email</text>
+<text x="2355" y="1210" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F35</text>
+<text x="2100" y="1345" font-size="21" fill="#d14b35" text-anchor="start" dominant-baseline="middle" font-style="italic">F21 reply</text>
+<text x="60" y="1450" font-size="21" fill="#5b6272" text-anchor="start" dominant-baseline="middle" font-style="italic">Optional features: the course blog (E3, D4) and checking cited web pages (E4, D7, 10, F12–F15, F44). M2 additions: 5.1, 9, 10, 11, D11 on this level, D12, F41–F50.</text>
+<rect x="60" y="1504" width="48" height="32" fill="white" stroke="#1f2430" stroke-width="2.5"/>
+<text x="122" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">External entity</text>
+<rect x="292" y="1504" width="48" height="32" rx="16" fill="#f1f2f5" stroke="#1f2430" stroke-width="2.5"/>
+<text x="354" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">Process</text>
+<line x1="447" y1="1504" x2="495" y2="1504" stroke="#1f2430" stroke-width="2.5"/>
+<line x1="447" y1="1536" x2="495" y2="1536" stroke="#1f2430" stroke-width="2.5"/>
+<text x="509" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">Data store</text>
+<line x1="631" y1="1520" x2="683" y2="1520" stroke="#1f2430" stroke-width="2.5" marker-end="url(#a1f2430)"/>
+<text x="697" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">Data flow (F#)</text>
+<text x="857" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">Colour = who can edit the data going into it:</text>
+<rect x="1312" y="1505" width="36" height="30" rx="6" fill="#13806f"/>
+<text x="1362" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">our team only</text>
+<rect x="1512" y="1505" width="36" height="30" rx="6" fill="#c47a1c"/>
+<text x="1562" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">enrolled users</text>
+<rect x="1722" y="1505" width="36" height="30" rx="6" fill="#d14b35"/>
+<text x="1772" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">anyone</text>
+<line x1="1855" y1="1520" x2="1903" y2="1520" stroke="#5b6272" stroke-width="3" stroke-dasharray="10 7"/>
+<text x="1917" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">classical boundary</text>
+<rect x="2115" y="1504" width="48" height="32" rx="8" fill="none" stroke="#d14b35" stroke-width="2.5" stroke-dasharray="8 5"/>
+<text x="2177" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">privileged context</text>
+<circle cx="2391" cy="1520" r="16" fill="#5b6272"/>
+<text x="2391" y="1521" font-size="17" fill="white" text-anchor="middle" dominant-baseline="middle">n</text>
+<text x="2421" y="1520" font-size="22" fill="#5b6272" text-anchor="start" dominant-baseline="middle">TB-n in the catalogue</text>
+</svg>
