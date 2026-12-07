@@ -227,8 +227,8 @@ These run inside the grading agent and never cross the MCP boundary.
 
 | Tool | What it does |
 |---|---|
-| `grade_submission(submission_id)` | Marks objective criteria in code (C20); context assembler builds the prompt for the open criteria (submission, rubric, key, and course excerpts it searched for itself, C35); runs the quarantined grader twice; validates both outputs; stores `grading_results`; returns `{result_ids, totals, validator_status, disagreement, citation_count}` with no feedback or submission text |
-| `check_citations(submission_id)` | Takes the citations that code extracted from the submission (section 7), has the fetcher save snapshots, runs the evidence checker on each, validates each verdict; returns a list of verdict enums |
+| `grade_submission(submission_id)` | Marks objective criteria in code (C20); context assembler builds the prompt for the open criteria (submission, rubric, key, and course excerpts it searched for itself, C35); runs the quarantined grader twice; validates both outputs; if both are accepted, checks the citations (next row); stores `grading_results` and `citation_verdicts`; returns `{submission_id, result_ids, totals, validator_status, disagreement, grader_error, citation_verdicts}` with no feedback, page text or submission text |
+| the citation check (`citations.py`, not a tool) | Runs in code inside `grade_submission`, so no model can skip it: takes the citations that code extracted from the submission (section 7), has the fetcher save snapshots, runs the evidence checker on each, validates each verdict; gives `grade_submission` a list of verdict enums |
 
 ---
 
@@ -296,15 +296,15 @@ A rejected attempt is stored with `validator_status = rejected` and a reason cod
 
 **Objective criteria** (`kind = objective`) are marked by code: `submissions.objective_answers[criterion_id]` is compared with `answer_keys.expected` (exact choice, or a number within the tolerance). They are never sent to a model (C20).
 
-**Citations** are extracted by code, not by a model (`agents/grading/citations.py`): every `http(s)` URL in the extracted text, at most 5 per submission, and the sentence around each URL as the claim. A model never decides which address the fetcher visits.
+**Citations** are extracted by code, not by a model (`agents/grading/citations.py`): every `http(s)` URL in the extracted text, at most 5 per submission, and the sentence around each URL as the claim. A model never decides which address the fetcher visits. A claim is at most 500 characters, and the checker reads at most the first 20,000 characters of a page. A submission with more than 5 citations, or more than 100 links counting repeats, gets `citation_not_supported`, because the rest were not checked. A page that is blocked, unavailable or empty is `unreadable` without a model call.
 
 **Flags** stored on `proposed_grades.flags` and shown on the review screen (C36): `full_marks`, `disagreement` (the two attempts differ by more than one point on any criterion; starting value, tune it), `quote_not_found`, `citation_not_supported` (any verdict other than `supports`), `feedback_contains_key_text` (C23 check run on feedback), `outlier` (computed when the review screen loads: total more than two standard deviations from the assignment mean).
 
 Where each flag is computed:
 
 - `full_marks` and `disagreement`: by `store_proposed_grade` from the two stored results.
-- `quote_not_found` and `feedback_contains_key_text`: by the grading agent's validator, per attempt, stored in `grading_results.flags`. `store_proposed_grade` copies only these two names into `proposed_grades.flags`. The MCP server can't compute them itself, because it reads no answer keys with a grading-run token (T-01).
-- `citation_not_supported`: added in C8.
+- `quote_not_found` and `feedback_contains_key_text`: by the grading agent's validator, per attempt, stored in `grading_results.flags`. `store_proposed_grade` copies only these two names and `citation_not_supported` into `proposed_grades.flags`. The MCP server can't compute them itself, because it reads no answer keys with a grading-run token (T-01).
+- `citation_not_supported`: by the citation check in the grading agent, stored in `grading_results.flags` of the first attempt. A verdict never changes a score.
 - `outlier`: at read time.
 
 ---

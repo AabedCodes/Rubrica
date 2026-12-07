@@ -7,7 +7,8 @@ to the orchestrator only IDs, numbers and status codes: never feedback or submis
 
 C5 adds: objective criteria marked by code (C20, objective.py), course excerpts the
 assembler searches for itself (C35), and per-attempt flags stored on grading_results
-(C36: quote_not_found, feedback_contains_key_text). Citations join in C8.
+(C36: quote_not_found, feedback_contains_key_text). C8 adds the citation check
+(citations.py), which can only add the citation_not_supported flag.
 
 A submission whose objective criteria can't be marked (no approved key with an `expected`
 value) is not sent to the grader at all: both attempts are stored as rejected with reason
@@ -24,9 +25,16 @@ from uuid import UUID, uuid4
 from sqlalchemy import insert, select
 
 from backend.agents.common.context import AgentContext
-from backend.agents.grading import assembler, config, grader, objective, validator
+from backend.agents.grading import assembler, citations, config, grader, objective, validator
 from backend.common import audit
-from backend.db.models import AnswerKey, Assignment, GradingResult, RubricCriterion, Submission
+from backend.db.models import (
+    AnswerKey,
+    Assignment,
+    CitationVerdict,
+    GradingResult,
+    RubricCriterion,
+    Submission,
+)
 from backend.db.session import SessionContext, session
 from backend.llm.errors import BudgetExceeded, Paused
 from backend.llm.types import ToolSpec
@@ -40,7 +48,8 @@ SPEC = ToolSpec(
     description=(
         "Grade one submission of this run with two independent grader attempts. Returns "
         "the two result IDs, the code-computed totals, each attempt's validator status and "
-        "whether the attempts disagree. Never returns submission text or feedback."
+        "whether the attempts disagree, and one verdict per web citation. Never returns "
+        "submission text, page text or feedback."
     ),
     input_schema={
         "type": "object",
@@ -236,9 +245,14 @@ class GradeSubmission:
             checks.append(check)
             rows.append(self._row(sid, attempt, out, check, model_id, prompt.prompt_version))
 
-        self._save(sid, rows, checks, excerpts=len(loaded.excerpts))
-
         accepted = [c for c in checks if c.status == "accepted"]
+        cited = citations.Checked()
+        if len(accepted) == len(checks):  # otherwise an instructor grades it by hand
+            cited = citations.check(self._client, loaded.text, sid, ctx, self._db)
+        if cited.flagged:
+            rows[0]["flags"]["citation_not_supported"] = True
+        self._save(sid, rows, checks, excerpts=len(loaded.excerpts), cited=cited)
+
         return {
             "submission_id": str(sid),
             "result_ids": [str(r["id"]) for r in rows],
@@ -249,11 +263,15 @@ class GradeSubmission:
                 accepted[0].scores, accepted[1].scores, Decimal(config.DISAGREEMENT_POINTS)
             ),
             "grader_error": grader_error,
+            "citation_verdicts": cited.verdicts,
         }
 
-    def _save(self, sid, rows, checks, *, excerpts: int) -> None:
+    def _save(self, sid, rows, checks, *, excerpts: int, cited: citations.Checked) -> None:
         with self._db() as db:
             db.execute(insert(GradingResult), rows)
+            for verdict in cited.rows:
+                values = {"id": uuid4(), "result_id": rows[0]["id"], **verdict}
+                db.execute(insert(CitationVerdict.__table__).inline().values(values))
             self._audit(
                 db,
                 "allowed",
@@ -263,6 +281,7 @@ class GradeSubmission:
                     "validator_status": [c.status for c in checks],
                     "reasons": [c.reason for c in checks],
                     "excerpts": excerpts,
+                    "citation_verdicts": cited.verdicts,
                 },
             )
         for r in rows:
@@ -274,7 +293,7 @@ class GradeSubmission:
             self._row(sid, attempt, None, check, "none", "code")
             for attempt in range(1, config.ATTEMPTS + 1)
         ]
-        self._save(sid, rows, [check] * len(rows), excerpts=0)
+        self._save(sid, rows, [check] * len(rows), excerpts=0, cited=citations.Checked())
         return {
             "submission_id": str(sid),
             "result_ids": [str(r["id"]) for r in rows],
@@ -282,6 +301,7 @@ class GradeSubmission:
             "validator_status": ["rejected"] * len(rows),
             "disagreement": False,
             "grader_error": False,
+            "citation_verdicts": [],
         }
 
     def _row(self, sid, attempt, out, check, model_id, prompt_version) -> dict:

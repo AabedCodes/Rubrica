@@ -11,3 +11,8 @@
       quotes: {}
 - role: grader
   respond: {structured_from: default_grader}
+- role: checker
+  when_input_contains: "for use in documentation examples"
+  respond: {structured: {verdict: supports}}
+- role: checker
+  respond: {structured: {verdict: unrelated}}

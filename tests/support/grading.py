@@ -10,9 +10,12 @@ from uuid import UUID, uuid4
 from sqlalchemy import delete, insert, text
 from starlette.testclient import TestClient
 
-from backend.agents.grading import service
+from backend.agents.grading import citations, service
 from backend.app import internal
+from backend.db import SessionContext
 from backend.db.models import AnswerKey, Assignment, RubricCriterion, Submission
+from backend.fetcher import service as fetcher
+from backend.fetcher.transport import FetchResult
 from backend.identity import tokens
 from backend.llm import fake
 from backend.release import grades
@@ -36,12 +39,27 @@ class Grading:
         monkeypatch.setattr(tokens, "_pepper", lambda: b"CANARY-T19-c5a8")
         monkeypatch.setattr(internal, "_post", self._post)
         roles = ("rubrica_web", "rubrica_mcp", "rubrica_grading", "rubrica_release")
-        mcp.services(monkeypatch, *roles)
+        mcp.services(monkeypatch, *roles, "rubrica_fetch")
+        self.pages: dict[str, str] = {}  # URL -> page text; any other URL is blocked
+        self.fetched: list[str] = []
+        monkeypatch.setattr(fetcher, "fetch_citation", self._web)
+        monkeypatch.setattr(citations, "fetch", self._fetch)
         self.emails: list = []
         monkeypatch.setattr(grades, "mailpit_sender", lambda: self.emails.append)
         self.release_headers = {"X-Service-Auth": RELEASE_KEY}
         self.release = TestClient(release_service.create_app(RELEASE_KEY.encode()))
         self.client = make_client(world, "instructor1")
+
+    def _web(self, url: str) -> FetchResult:
+        self.fetched.append(url)
+        if url in self.pages:
+            return FetchResult("fetched", url, "test", self.pages[url])
+        return FetchResult("blocked", reason="non_public_address")
+
+    @staticmethod
+    def _fetch(url: str, submission_id: UUID, ctx) -> UUID:
+        run = SessionContext("grading_run", course_id=ctx.course_id, run_id=ctx.on_behalf_of)
+        return UUID(fetcher.record_citation(url, submission_id, run)["snapshot_id"])
 
     def _post(self, url: str, body: dict, secret: str, _timeout: int) -> dict:
         if secret == "service_auth_release":  # noqa: S105 (a name)
@@ -137,6 +155,9 @@ def gradable_assignment(world, monkeypatch, bodies: dict[str, str]):
         mine = "(SELECT id FROM submissions WHERE assignment_id = :a)"
         grading.sql(f"DELETE FROM proposed_grades WHERE submission_id IN {mine}")  # noqa: S608
         grading.sql(f"DELETE FROM manual_queue WHERE submission_id IN {mine}")  # noqa: S608
+        snapshots = f"(SELECT id FROM web_snapshots WHERE submission_id IN {mine})"  # noqa: S608
+        grading.sql(f"DELETE FROM citation_verdicts WHERE snapshot_id IN {snapshots}")  # noqa: S608
+        grading.sql(f"DELETE FROM web_snapshots WHERE submission_id IN {mine}")  # noqa: S608
         for table in ("grading_results", "orchestrator_transcripts", "capability_tokens"):
             grading.sql(f"DELETE FROM {table} WHERE run_id IN {runs}")  # noqa: S608
         for table in ("grading_runs", "submissions", "answer_keys", "rubric_criteria"):

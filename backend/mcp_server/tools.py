@@ -40,7 +40,8 @@ from backend.retrieval.search import Embed, search_for_agent
 
 DISAGREEMENT_POINTS = Decimal(1)  # §7 starting value: attempts differ by more than 1 point
 MAX_APPEALS = 20
-AGENT_FLAGS = ("quote_not_found", "feedback_contains_key_text")  # set per attempt by C5
+# Set by the grading agent on grading_results (C5, C8).
+AGENT_FLAGS = ("quote_not_found", "feedback_contains_key_text", "citation_not_supported")
 
 
 class _Args(BaseModel):
@@ -128,10 +129,10 @@ def list_run_submissions(db, token: TokenContext, args: ListRunSubmissionsArgs) 
 
 def _flags(first: GradingResult, second: GradingResult, max_total: Decimal) -> dict[str, bool]:
     """C36 flags (§7). full_marks and disagreement are computed here from the stored
-    results. quote_not_found and feedback_contains_key_text need the submission text and
-    the answer keys, which this server doesn't read with a grading-run token (T-01), so
-    the grading agent stores them per attempt (grading_results.flags, migration 0012)
-    and they are merged here. Only those two names are taken from the results."""
+    results. The AGENT_FLAGS need the submission text, the answer keys or web pages, which
+    this server doesn't read with a grading-run token (T-01), so the grading agent stores
+    them on grading_results.flags (migration 0012) and they are merged here. Only those
+    names are taken from the results."""
     flags: dict[str, bool] = {}
     for result in (first, second):
         for name in AGENT_FLAGS:

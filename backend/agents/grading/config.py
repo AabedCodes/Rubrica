@@ -11,6 +11,7 @@ STEPS_PER_SUBMISSION = 3  # grade_submission, store/queue, one spare
 MAX_RUN_SECONDS = 30 * 60.0  # inside GRADING_MAX_TTL (4 h) for the run token
 ORCHESTRATOR_MAX_OUTPUT_TOKENS = 500
 GRADER_MAX_OUTPUT_TOKENS = 2000
+CHECKER_MAX_OUTPUT_TOKENS = 100
 ATTEMPTS = 2  # C19: two independent grader calls per submission
 DISAGREEMENT_POINTS = 1  # same threshold as C2's store_proposed_grade flag (§7)
 MCP_TOOLS = frozenset({"list_run_submissions", "store_proposed_grade", "send_to_manual_queue"})

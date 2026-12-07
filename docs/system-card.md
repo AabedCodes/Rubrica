@@ -45,7 +45,7 @@ From [`01-interfaces.md`](../01-interfaces.md) §5. **No agent is built yet.**
 
 | Agent | Acts for | Tools | Can change |
 |---|---|---|---|
-| Grading orchestrator (2.1) | one grading run | `list_run_submissions`, `store_proposed_grade`, `send_to_manual_queue`; local `grade_submission`, `check_citations` | inserts **pending** proposed grades and manual-queue rows only |
+| Grading orchestrator (2.1) | one grading run | `list_run_submissions`, `store_proposed_grade`, `send_to_manual_queue`; local `grade_submission`, which also runs the citation check in code | inserts **pending** proposed grades and manual-queue rows only |
 | Quarantined grader (2.3), evidence checker (2.6) | — | **none**: the adapter refuses tools for these roles | nothing; their output is validated by code |
 | Chat agent (3) | one signed-in student | `search_course_material`, `get_my_feedback`, `open_appeal` | inserts an appeal for that student only |
 | Instructor agent (4) | one signed-in instructor | `get_assignment`, `list_appeals`, `draft_assignment`, `draft_answer_key`, `propose_grade_change` | inserts drafts and **pending** proposals only |

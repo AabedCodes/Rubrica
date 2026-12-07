@@ -22,7 +22,7 @@ Owner: B. A running log, newest first, started 28 Nov 2026 (B7). It feeds report
 | C35: course-material search for grading moves into the context assembler; orchestrator never sees excerpts | planner–executor rule: planner never reads untrusted text; closes part of T-03 | T-03, T-04 | C4 |
 | C36: review screen shows exactly the text the grader read, flags full marks/outliers/disagreement | hidden text visible; fights confirmation fatigue | T-04, T-37 | `frontend/src/pages/assignments/ReviewDetailPage.tsx` (PR #17) |
 | C37: instructor agent gets `list_appeals`; audit and manual-queue screens | closes M1 gaps (no tool fetched appeals; D6, D11 never read) | T-02, T-32 | C, A |
-| `grade_submission`, `check_citations` are local tools in the grading agent | matches the Level 1 diagram; fixes M1 report §2.2 | — | C |
+| `grade_submission` is a local tool in the grading agent; the citation check runs in code inside it (C8) | matches the Level 1 diagram; fixes M1 report §2.2; no model can skip the citation check | — | C |
 | Cited URLs extracted by code, not by the grader | no model decides which address the fetcher visits | T-07, T-08 (shrinks) | `backend/fetcher/url_policy.py` (D8) |
 | Release email carries no model-written text | removes injected-link and header paths by design | T-11, T-33 (shrinks) | `backend/sinks/grade_email.py` (D3) |
 | Parser in a container with no network and no credentials | a malicious parser library has nothing to steal | T-15 (blast radius) | `deploy/docker-compose.yml` `parser`; `scripts/egress_smoke.sh` |
