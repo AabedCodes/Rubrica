@@ -3,3 +3,6 @@
 
 # 2026-12-01: 15-character made-up token_hash literal in a test fixture (PR #40), not a secret.
 9ef491ad4391b495ff6f8d25c9407bc8989b8f1d:tests/authz/test_d1_database.py:generic-api-key:670
+
+# 2026-12-06: fake CANARY-T19 password literal for synthetic test users (PR #64), since removed.
+d53eaa6d0c4afc5c2beb78bad1ae8dc554674bca:tests/support/api_clients.py:generic-api-key:28
