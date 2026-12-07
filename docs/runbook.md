@@ -28,8 +28,8 @@ Decide which **agent**, which **course** and which **run** are involved, and whe
 
 ## 3. Contain (SEV1 or SEV2: do this before investigating further)
 
-1. **One course:** the instructor presses *Pause agents*, or calls `POST /api/courses/{id}/pause` (re-auth) **[E10]**. Agents' tokens for that course are revoked. Submissions keep working. In-flight runs stop at their next model or tool call, and the remaining submissions go to the manual queue.
-2. **Everything:** `python scripts/kill_switch.py on --reason "<why>"` **[E10]**. Every agent token is revoked, and the model adapter and MCP server refuse all calls. Fallback until E10 lands: `docker compose -f deploy/docker-compose.yml stop grading-agent chat-agent instructor-agent mcp-server`
+1. **One course:** the instructor presses *Pause agents*, or calls `POST /api/courses/{id}/pause` (re-auth). Agents' tokens for that course are revoked. Submissions keep working. In-flight runs stop at their next model or tool call, and the remaining submissions go to the manual queue.
+2. **Everything:** `python scripts/kill_switch.py on --reason "<why>"`. Every agent token is revoked, and the model adapter and MCP server refuse all calls. Check with `kill_switch.py status`. If an agent's **container** may be compromised, also stop the containers, because the switch can't stop code that ignores it: `docker compose -f deploy/docker-compose.yml stop grading-agent chat-agent instructor-agent mcp-server`
 3. **Revoke tokens** for an affected user or run if the pause didn't cover them (`identity.tokens.revoke_for(...)`) **[E5]**.
 4. **Rotate** any key the agent or attacker could have seen:
    - delete the file in `secrets/`, run `make secrets`, then `make up`;
@@ -39,7 +39,7 @@ Decide which **agent**, which **course** and which **run** are involved, and whe
 
 ## 4. Recover
 
-- Reject affected proposed grades. Move their submissions to the manual queue, or re-run grading after the fix.
+- Reject affected proposed grades. Re-run grading after the fix, or grade them by hand. Submissions that a pause or the kill switch moved to the manual queue must be graded by hand.
 - Run `python scripts/verify_audit_chain.py` **[E11]** and save the output. A broken chain means you treat the log as evidence of tampering.
 - Fix, merge through a reviewed PR with green CI, redeploy, then resume: `POST /api/courses/{id}/resume` or `kill_switch.py off`.
 - Watch the alerts for one full grading run before declaring it closed.

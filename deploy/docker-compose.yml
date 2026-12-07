@@ -50,7 +50,7 @@ services:
       context: ..
       dockerfile: deploy/backend.Dockerfile
       target: web
-    command: ["python", "-m", "backend.common.placeholder", "web"]  # placeholder
+    command: ["python", "-m", "backend.app.main"]
     networks: [internal]            # reached from the host only through edge
     environment:
       <<: *backend-env
@@ -59,6 +59,7 @@ services:
     secrets:
       - db_web_password
       - service_auth_web
+      - service_auth_release        # web and release only, never an agent (C05)
       - token_pepper
       - session_secret
       - totp_encryption_key
@@ -70,11 +71,16 @@ services:
   # ------------------------------------------------------------ 2 Grading agent
   grading-agent:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "grading-agent"]  # placeholder
+    build:                          # searches course material for the grader (C35)
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+      target: embedding
+    command: ["python", "-m", "backend.agents.grading.service"]
     networks: [internal, llm-egress]
     environment:
       <<: *agent-env
       DB_ROLE: rubrica_grading
+      LLM_FAKE_SCRIPT: grading_demo  # only read when LLM_PROVIDER=fake
       FETCHER_URL: http://fetcher:8000
     secrets:
       - db_grading_password
@@ -107,10 +113,11 @@ services:
   # ------------------------------------------------------------ 3 Student chat agent
   chat-agent:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "chat-agent"]  # placeholder
+    command: ["python", "-m", "backend.agents.chat.service"]
     networks: [internal, llm-egress]
     environment:
       <<: *agent-env
+      LLM_FAKE_SCRIPT: chat_demo    # only read when LLM_PROVIDER=fake
     secrets:
       - service_auth_web
       - llm_api_key
@@ -120,10 +127,11 @@ services:
   # ------------------------------------------------------------ 4 Instructor agent
   instructor-agent:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "instructor-agent"]  # placeholder
+    command: ["python", "-m", "backend.agents.instructor.service"]
     networks: [internal, llm-egress]
     environment:
       <<: *agent-env
+      LLM_FAKE_SCRIPT: instructor_demo  # only read when LLM_PROVIDER=fake
     secrets:
       - service_auth_web
       - llm_api_key
@@ -174,7 +182,11 @@ services:
   # ------------------------------------------------------------ 6 MCP server
   mcp-server:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "mcp-server"]  # placeholder
+    build:                          # search_course_material embeds the query (C6)
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+      target: embedding
+    command: ["python", "-m", "backend.mcp_server.app"]
     networks: [internal]
     environment:
       <<: *backend-env
@@ -189,7 +201,7 @@ services:
   # ------------------------------------------------------------ 7 Release service
   release:
     <<: *backend
-    command: ["python", "-m", "backend.common.placeholder", "release"]  # placeholder
+    command: ["python", "-m", "backend.release.service"]
     networks: [internal]
     environment:
       <<: *backend-env
@@ -200,7 +212,7 @@ services:
       SMTP_PORT: "1025"
     secrets:
       - db_release_password
-      - service_auth_web
+      - service_auth_release
     depends_on:
       migrate: { condition: service_completed_successfully }
       mailpit: { condition: service_healthy }
@@ -223,6 +235,7 @@ services:
       - db_mcp_password
       - db_release_password
       - db_fetch_password
+      - totp_encryption_key        # `make totp` (E4) runs in this one-off container
     depends_on:
       db: { condition: service_healthy }
 
@@ -380,6 +393,7 @@ secrets:
   db_fetch_password:          { file: ../secrets/db_fetch_password }
   service_auth_web:           { file: ../secrets/service_auth_web }
   service_auth_grading_agent: { file: ../secrets/service_auth_grading_agent }
+  service_auth_release:       { file: ../secrets/service_auth_release }
   token_pepper:               { file: ../secrets/token_pepper }
   session_secret:             { file: ../secrets/session_secret }
   totp_encryption_key:        { file: ../secrets/totp_encryption_key }

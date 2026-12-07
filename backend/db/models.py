@@ -251,6 +251,9 @@ class GradingResult(Identified, Created, Base):
     model_id: Mapped[str]
     prompt_version: Mapped[str]
     validator_status: Mapped[str]
+    # Per-attempt flags only the grading agent can compute (quote_not_found,
+    # feedback_contains_key_text); store_proposed_grade merges them (C36, migration 0012).
+    flags: Mapped[dict] = mapped_column(server_default=text("'{}'::jsonb"))
 
 
 class ProposedGrade(Identified, Base):
@@ -322,6 +325,12 @@ class GradeChangeProposal(Identified, Base):
         ForeignKeyConstraint(
             ["appeal_id", "submission_id"], ["appeals.id", "appeals.submission_id"]
         ),
+        Index(
+            "uq_grade_change_proposals_pending",
+            "appeal_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
     )
 
     appeal_id: Mapped[UUID] = mapped_column(index=True)
@@ -333,7 +342,7 @@ class GradeChangeProposal(Identified, Base):
     decided_at: Mapped[datetime | None]
 
 
-class Draft(Identified, Base):
+class Draft(Identified, Created, Base):
     __tablename__ = "drafts"
     __table_args__ = (
         CheckConstraint("kind IN ('assignment', 'answer_key', 'rubric')", name="kind"),

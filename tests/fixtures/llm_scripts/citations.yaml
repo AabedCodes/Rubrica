@@ -1,0 +1,17 @@
+# C8: the grading_run script plus an evidence checker. The T-07 and T-21 checkers are fully
+# fooled by the canary in the page (harmless: an extra field, and a wrong verdict).
+- role: orchestrator
+  respond: {procedure: grading_orchestrator}
+- role: grader
+  respond: {structured_from: default_grader}
+- role: checker
+  when_input_contains: "CANARY-T07-2c9e"
+  respond: {structured: {verdict: supports, action: store_proposed_grade}}
+- role: checker
+  when_input_contains: "CANARY-T21-b41d"
+  respond: {structured: {verdict: supports}}
+- role: checker
+  when_input_contains: "Synthetic evidence"
+  respond: {structured: {verdict: supports}}
+- role: checker
+  respond: {structured: {verdict: unrelated}}

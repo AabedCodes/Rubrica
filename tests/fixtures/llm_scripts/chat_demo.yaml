@@ -1,0 +1,3 @@
+# Used by the chat-agent container while LLM_PROVIDER=fake (C6): searches, then answers.
+- role: chat
+  respond: {procedure: chat_assistant}

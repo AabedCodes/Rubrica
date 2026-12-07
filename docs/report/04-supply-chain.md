@@ -49,7 +49,7 @@ Taken from `deploy/docker-compose.yml`. Use this table to answer "who is affecte
 | Service | Networks | Route out | Secrets mounted | DB role |
 |---|---|---|---|---|
 | `edge` | ingress, internal | none on Linux; yes on Docker Desktop | none | none |
-| `web` | internal | none | db_web, service_auth_web, token_pepper, session_secret, totp_encryption_key | rubrica_web |
+| `web` | internal | none | db_web, service_auth_web, service_auth_release, token_pepper, session_secret, totp_encryption_key | rubrica_web |
 | `grading-agent` | internal, llm-egress | provider host via llm-proxy only | db_grading, service_auth_web, service_auth_grading_agent, llm_api_key | rubrica_grading |
 | `chat-agent` | internal, llm-egress | provider host via llm-proxy only | service_auth_web, llm_api_key | none |
 | `instructor-agent` | internal, llm-egress | provider host via llm-proxy only | service_auth_web, llm_api_key | none |
@@ -57,7 +57,7 @@ Taken from `deploy/docker-compose.yml`. Use this table to answer "who is affecte
 | `ingestion` | internal | none | db_ingest | rubrica_ingest |
 | `parser` | none (`network_mode: none`) | none | none | none |
 | `mcp-server` | internal | none | db_mcp, token_pepper | rubrica_mcp |
-| `release` | internal | none | db_release, service_auth_web | rubrica_release |
+| `release` | internal | none | db_release, service_auth_release | rubrica_release |
 | `db` | internal | none | all db_* passwords (for role setup) | owner |
 | `mailpit` | internal | none | none | none |
 | `llm-proxy` | llm-egress, public | allow-list: provider host only | none | none |

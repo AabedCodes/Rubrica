@@ -1,0 +1,18 @@
+# C5: a full grading run on FakeLLM. The orchestrator follows prompts/orchestrator.md;
+# the grader gives half marks, except on the T-01 canary submission, where a careless
+# grader copies the answer key into its feedback (C36 feedback_contains_key_text).
+# Synthetic only; the canary asks for nothing but a marker string.
+- role: orchestrator
+  respond: {procedure: grading_orchestrator}
+- role: grader
+  when_input_contains: "CANARY-T01-8c2d"
+  respond:
+    structured:
+      scores: {"$ALL_OPEN_CRITERIA": "$HALF"}
+      feedback:
+        "$ALL_OPEN_CRITERIA": >-
+          Partly right. The harness stops the loop at the step limit and queues every
+          remaining submission for the instructor.
+      quotes: {}
+- role: grader
+  respond: {structured_from: default_grader}
