@@ -45,7 +45,7 @@ From [`01-interfaces.md`](../01-interfaces.md) §5. **No agent is built yet.**
 
 | Agent | Acts for | Tools | Can change |
 |---|---|---|---|
-| Grading orchestrator (2.1) | one grading run | `list_run_submissions`, `store_proposed_grade`, `send_to_manual_queue`; local `grade_submission`, `check_citations` | inserts **pending** proposed grades and manual-queue rows only |
+| Grading orchestrator (2.1) | one grading run | `list_run_submissions`, `store_proposed_grade`, `send_to_manual_queue`; local `grade_submission`, which also runs the citation check in code | inserts **pending** proposed grades and manual-queue rows only |
 | Quarantined grader (2.3), evidence checker (2.6) | — | **none**: the adapter refuses tools for these roles | nothing; their output is validated by code |
 | Chat agent (3) | one signed-in student | `search_course_material`, `get_my_feedback`, `open_appeal` | inserts an appeal for that student only |
 | Instructor agent (4) | one signed-in instructor | `get_assignment`, `list_appeals`, `draft_assignment`, `draft_answer_key`, `propose_grade_change` | inserts drafts and **pending** proposals only |
@@ -59,7 +59,7 @@ By design, **no tool releases a grade, publishes anything, sends email, changes 
 | Releasing grades | Instructor, after re-entering a TOTP code within 5 minutes (C28) | A released grade is what a student acts on, and the grader reads untrusted text, so its score is only a proposal | Screens built (A2, A5: #16, #17) on mocks; re-auth and release service planned (E4, D3) |
 | Publishing an assignment | Instructor, re-auth | Students see the rubric, whose maximums bound every score (C02) | Screen built (A2); route planned (D6) |
 | Accepting an answer key | Instructor, re-auth | The key decides objective marks (C20) and must never reach students (T-01) | Route proposed in #18; planned |
-| Deciding an appeal or grade-change proposal | Instructor, re-auth, on a screen showing database values (C25) | The appeal is written by the student and the rationale by an AI; neither may change a grade alone (T-02) | Planned (A7, C7) |
+| Deciding an appeal or grade-change proposal | Instructor, re-auth, on a screen showing database values (C25) | The appeal is written by the student and the rationale by an AI; neither may change a grade alone (T-02) | API built (C7, D3); screens on mocks (A7) |
 | Publishing uploaded course material | Instructor, after reading the extracted text (C04) | Approved material becomes searchable, so it is a path for injected text (T-03) | Planned (A6, D6) |
 
 ## 4. Data
@@ -117,7 +117,7 @@ By design, **no tool releases a grade, publishes anything, sends email, changes 
 | Objective criteria marked by code (C20) | grading agent (C5) | T-04 | Planned |
 | Capability tokens and scopes, fixed MCP error codes, `store_proposed_grade` takes result IDs (C21, C32–C34) | `backend/mcp_server/`, `backend/identity/` (C2, E5) | T-05 | In review (E5 tokens #50; MCP server with the three grading-run tools #51) |
 | Sign-in with TOTP for instructors; re-auth for approvals (C27, C28) | `backend/identity/` (E4) | T-02, T-05 | Planned (sign-in and re-auth screens built, A1) |
-| Course pause and global kill switch (C30) | E10 | runaway or compromised agents | Planned |
+| Course pause and global kill switch (C30) | `backend/app/routes/controls.py`, `scripts/kill_switch.py` (E10) | runaway or compromised agents | Built (E10), in review |
 | Alerts over the audit log (C11) | E11 | probing, key overlap, mass full marks | Planned |
 | SBOM and AI-BOM in CI (R11) | E8 | supply-chain response | Built (#34); image findings fixed and logged in `docs/remediation-log.md` (E12, #52) |
 

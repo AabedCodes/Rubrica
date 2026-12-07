@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.yml
 UV      := uv run --project backend --frozen
 
-.PHONY: help secrets up down logs ps seed test lint verify verify-live sbom scan affected pins frontend-lint frontend-test e2e test-db-up test-db-down
+.PHONY: help secrets up down logs ps seed totp test lint verify verify-live sbom scan affected pins frontend-lint frontend-test e2e test-db-up test-db-down
 
 # Front end (A1). Runs only once `npm ci` has been run in frontend/, so members
 # without Node can still use `make lint` and `make test` for the Python side.
@@ -15,7 +15,7 @@ secrets: ## Create random Docker secrets in secrets/ (never overwrites)
 	python3 scripts/make_secrets.py || python scripts/make_secrets.py
 
 up: ## Build and start every service, wait for healthchecks
-	@test -d secrets || { echo "secrets/ missing: run 'make secrets' first"; exit 1; }
+	@test -f secrets/service_auth_release || { echo "a secret is missing: run 'make secrets' first"; exit 1; }
 	$(COMPOSE) up --build --detach --wait
 
 down: ## Stop the stack (keeps volumes)
@@ -31,6 +31,9 @@ CANARIES ?= 0
 
 seed: ## Load synthetic demo data; set CANARIES=1 for security fixtures
 	$(COMPOSE) run --rm -T -e CANARIES=$(CANARIES) migrate python -m seed.generate
+
+totp: ## Create TOTP keys for demo instructors, shown once; EMAIL=<address> replaces one
+	$(COMPOSE) run --rm -T migrate python -m backend.identity.setup_totp $(EMAIL)
 
 test: frontend-test ## Unit, authz and deterministic verification tests (+ front end)
 	LLM_PROVIDER=fake $(UV) pytest tests
@@ -77,8 +80,8 @@ test-db-up: ## Start a disposable test database on 127.0.0.1:$(TESTDB_PORT)
 test-db-down: ## Remove the disposable test database
 	-docker rm -f rubrica-testdb >/dev/null 2>&1
 
-verify: test-db-up ## Verification + RLS suites, then docs/verification/report.md (owner B)
-	RUBRICA_D1_TEST_PORT=$(TESTDB_PORT) LLM_PROVIDER=fake $(UV) pytest tests/verification tests/authz \
+verify: test-db-up ## Unit (with DB), verification + RLS suites, then docs/verification/report.md (owner B)
+	RUBRICA_D1_TEST_PORT=$(TESTDB_PORT) LLM_PROVIDER=fake $(UV) pytest tests/unit tests/verification tests/authz \
 	  --verification-results=$(VERIFY_OUT)/results.json; status=$$?; \
 	  $(MAKE) -s test-db-down; \
 	  $(UV) python scripts/verify_report.py $(VERIFY_OUT)/results.json --out docs/verification || status=1; \

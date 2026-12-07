@@ -83,7 +83,7 @@ Make targets everyone uses: `make up`, `make down`, `make seed`, `make test`, `m
 
 `internal`, `llm-egress` and `web-egress` are Docker networks with `internal: true`, so they have no route out except through a proxy. Docker can't publish ports from a container that is only on internal networks, so published ports live on `edge`, attached to `ingress` (a bridge with IP masquerading off). Docker Desktop ignores that option, so on developer laptops `edge` alone has a route out; it holds no secrets and only forwards to `web` and Mailpit. `scripts/egress_smoke.sh` checks all of this. Every container runs as a non-root user with a read-only root filesystem, and every image is pinned by digest.
 
-Internal service calls (web → agents, web → release) are plain HTTP on the internal network with a per-service shared secret in the `X-Service-Auth` header. They are never reachable from the browser.
+Internal service calls (web → agents, web → release) are plain HTTP on the internal network with a per-service shared secret in the `X-Service-Auth` header. `release` accepts only `service_auth_release`, which only `web` and `release` hold: the agents hold `service_auth_web`, so that key must not open it (C05). They are never reachable from the browser.
 
 ---
 
@@ -106,13 +106,13 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `blog_chunks` | D4 | `id, course_id, origin (post\|comment), origin_id, author_id, trust (instructor\|untrusted), text, embedding vector(384)` |
 | `submissions` | D1 | `id, assignment_id, student_id, body_text, objective_answers jsonb (criterion_id → answer), file_ref, sha256, extracted_text, submitted_at` |
 | `grading_runs` | — | `id, assignment_id, started_by, status, started_at, ended_at` |
-| `grading_results` | D5 | `id, run_id, submission_id, attempt (1\|2), scores jsonb, total, feedback, quotes jsonb, model_id, prompt_version, validator_status, created_at` |
-| `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at` |
+| `grading_results` | D5 | `id, run_id, submission_id, attempt (1\|2), scores jsonb, total, feedback, quotes jsonb, model_id, prompt_version, validator_status, flags jsonb (per-attempt §7 flags only the grading agent can compute), created_at` |
+| `proposed_grades` | D5 | `id, submission_id, result_ids uuid[], status (pending\|approved\|released\|rejected), flags jsonb, approved_by, approved_at, released_at, final_scores jsonb (criterion_id → score), final_total numeric` (the last two written only by the release service: the proposed scores plus instructor changes, or the manual grade) |
 | `web_snapshots` | D7 | `id, submission_id, url, final_url, fetched_at, sha256, text, status` |
 | `citation_verdicts` | D5 | `id, snapshot_id, result_id, claim, verdict (supports\|does_not_support\|unrelated\|unreadable)` |
 | `appeals` | D5 | `id, submission_id, student_id, reason_text, status (open\|proposed\|decided), created_at` |
-| `grade_change_proposals` | D5 | `id, appeal_id, submission_id, proposed_scores jsonb, rationale, status (pending\|accepted\|rejected), decided_by, decided_at` |
-| `drafts` | D5 | `id, course_id, kind (assignment\|answer_key\|rubric), payload jsonb, created_by_agent, status` |
+| `grade_change_proposals` | D5 | `id, appeal_id, submission_id, proposed_scores jsonb, rationale, status (pending\|accepted\|rejected), decided_by, decided_at`. At most one `pending` per appeal; inserting one moves the appeal to `proposed` (migration 0014) |
+| `drafts` | D5 | `id, course_id, kind (assignment\|answer_key\|rubric), payload jsonb, created_by_agent, status, created_at`. An `answer_key` payload keeps `expected` in the `answer_keys` form |
 | `manual_queue` | D11 | `id, submission_id, reason_code, created_at, resolved_by, resolved_at` |
 | `chat_transcripts` | D5 | `id, student_id, course_id, messages jsonb, created_at` (kept for SO8, never fed back into a model) |
 | `orchestrator_transcripts` | D8 (logged copy) | `run_id, step, messages jsonb, created_at`: the orchestrator's full context at every step. Safe to keep because by design it holds no student text; the T-04 test and the demo search it for the canary |
@@ -120,7 +120,7 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `sessions` | — | `id, user_id, created_at, last_seen_at, reauth_at, revoked_at` (E) |
 | `capability_tokens` | — | see section 4.2 |
 | `alerts` | — | `id, rule, severity, course_id, details jsonb, created_at, acknowledged_by` (E) |
-| `course_controls` | — | `course_id, agents_paused bool, paused_by, paused_at, reason` plus one global row for the kill switch |
+| `course_controls` | — | `course_id, agents_paused bool, paused_by, paused_at, reason` plus one global row for the kill switch, which only the operators' script (as `rubrica_owner`) can change (migration 0016) |
 | `jobs` | — | `id, kind, payload jsonb, status, attempts, run_after, locked_at` (worker queue, `SELECT … FOR UPDATE SKIP LOCKED`) |
 
 Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chunks`. A unit test checks this.
@@ -129,12 +129,12 @@ Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chu
 
 | Role | Used by | May do |
 |---|---|---|
-| `rubrica_owner` | migrations only | everything; never used at runtime |
-| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors) |
+| `rubrica_owner` | migrations and one-off operator commands (`make seed`, `make totp`, `scripts/kill_switch.py`) | everything; no running service uses it |
+| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23). drafts (read, reject) for the course's instructors. Appeal and proposal views, the student's appeal form and accepting an assignment draft go through `SECURITY DEFINER` functions (migration 0014) that re-check enrollment. So do starting a grading run and reading its proposed grades and graded text (migration 0015) |
 | `rubrica_ingest` | 5 | materials (read), material_chunks and blog_chunks (insert) |
-| `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. No access to blog tables |
+| `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. Sends what its own run left ungraded to the manual queue with `queue_run_leftovers` (migration 0016). No access to blog tables |
 | `rubrica_mcp` | 6 | read D2–D5 through RLS (never answer_keys for student tokens); read grading_results; insert proposed_grades (pending only), appeals, drafts, grade_change_proposals, manual_queue, audit_log; **no** update of `status` to `released` |
-| `rubrica_release` | 7 | read approved proposed_grades and drafts; update status to `released` or `published`; insert audit_log |
+| `rubrica_release` | 7 | read approved proposed_grades and drafts; update status to `released` or `published`; insert audit_log. Grade release, appeal decisions, manual grades and answer-key acceptance go through `SECURITY DEFINER` functions (migrations 0003, 0010, 0011, 0014) that re-check the instructor's enrollment, the course and every score against the rubric |
 | `rubrica_fetch` | 2.5 | insert web_snapshots only |
 
 `audit_log`: every role has `INSERT` only. No role has `UPDATE` or `DELETE`, including the owner at runtime.
@@ -191,7 +191,7 @@ Agents never receive a user's session cookie. The web app mints an opaque capabi
 | `expires_at` | 10 minutes for delegate tokens (refreshed per chat turn); end of run plus 5 minutes for grading runs |
 | `revoked_at` | set on logout, run completion, pause or kill switch |
 
-Rules: the token travels in the `Authorization: Bearer` header from the agent's harness code to the MCP server. It is never placed in a model's context, never logged in full, and never forwarded to any other service.
+Rules: the token travels in the `Authorization: Bearer` header from the agent's harness code to the MCP server. It is never placed in a model's context, never logged in full, and never forwarded to any other service. The web app hands a grading run's token to the grading agent in `POST /runs`; the agent keeps it in memory only, so a restart ends the run's work.
 
 ---
 
@@ -201,17 +201,17 @@ Served by the MCP server (process 6) over Streamable HTTP on the internal networ
 
 | Tool | Scope holders | Arguments | Returns | Side effect |
 |---|---|---|---|---|
-| `search_course_material` | `student_delegate`, `instructor_delegate` | `query: str (≤ 500 chars)`, `k: int (1–8)` | chunks with `source_label`, `trust`, `material_id` | none |
+| `search_course_material` | `student_delegate`, `instructor_delegate` | `query: str (≤ 500 chars)`, `k: int (1–8)` | chunks with `text`, `source_label`, `trust` (the §10.2 chat values), `material_id` | none |
 | `get_my_feedback` | `student_delegate` | `assignment_id: uuid` | the student's released scores and feedback | none |
-| `open_appeal` | `student_delegate` | `submission_id: uuid`, `reason_text: str (≤ 2000)` | `appeal_id` | inserts an appeal for the token's student only |
-| `get_assignment` | `instructor_delegate` | `assignment_id: uuid` | assignment and rubric criteria | none |
-| `list_appeals` | `instructor_delegate` | `status?: open\|proposed` | appeals for the token's course | none |
-| `draft_assignment` | `instructor_delegate` | title, instructions, criteria list | `draft_id` | inserts a draft |
-| `draft_answer_key` | `instructor_delegate` | `assignment_id`, per-criterion content | `draft_id` | inserts a draft |
-| `propose_grade_change` | `instructor_delegate` | `appeal_id`, per-criterion scores, rationale | `proposal_id` | inserts a pending proposal |
-| `list_run_submissions` | `grading_run` | none | submission IDs for the token's run | none |
-| `store_proposed_grade` | `grading_run` | `result_ids: [uuid, uuid]` (both attempts) | `proposed_grade_id` | inserts a pending proposed grade; score copied from the stored, validated results (C34) |
-| `send_to_manual_queue` | `grading_run` | `submission_id`, `reason_code` | `queue_id` | inserts a D11 row |
+| `open_appeal` | `student_delegate` | `submission_id: uuid`, `reason_text: str (≤ 2000)` | `appeal_id` | inserts an appeal for the token's student only; one undecided appeal per submission. The chat agent refuses a `reason_text` that isn't the student's own words |
+| `get_assignment` | `instructor_delegate` | `assignment_id: uuid` | assignment and rubric criteria, never the answer key | none |
+| `list_appeals` | `instructor_delegate` | `status?: open\|proposed` | undecided appeals of the token's course (at most 20, oldest first) with each criterion's released score and feedback; no student names or IDs | none |
+| `draft_assignment` | `instructor_delegate` | `title`, `instructions`, `criteria: [{label, max_points, kind}]` | `draft_id` | inserts a draft |
+| `draft_answer_key` | `instructor_delegate` | `assignment_id`, `entries: [{criterion_id, content, expected?}]` | `draft_id` | inserts a draft |
+| `propose_grade_change` | `instructor_delegate` | `appeal_id`, `scores: [{criterion_id, score}]`, `rationale` | `proposal_id` | inserts a pending proposal for an `open` appeal; `E_RANGE` unless each score is 0 to its maximum in steps of 0.5 |
+| `list_run_submissions` | `grading_run` | none | IDs of the run's submissions that still need a grade: no proposed grade (unless rejected) and no open manual-queue item | none |
+| `store_proposed_grade` | `grading_run` | `result_ids: [uuid, uuid]` (both attempts) | `proposed_grade_id` | inserts a pending proposed grade; score copied from the stored, validated results (C34). `E_INVALID_ARGS` if the submission no longer needs a grade |
+| `send_to_manual_queue` | `grading_run` | `submission_id`, `reason_code` | `queue_id` | inserts a D11 row; `E_INVALID_ARGS` if the submission no longer needs a grade |
 
 No tool releases a grade, publishes anything, sends email, changes a released grade or reads answer keys for students. The tool names, descriptions and JSON schemas are snapshot-tested (C17): `tests/unit/test_mcp_tool_snapshot.py` fails if any of them changes without the snapshot file being updated in a reviewed PR.
 
@@ -227,8 +227,8 @@ These run inside the grading agent and never cross the MCP boundary.
 
 | Tool | What it does |
 |---|---|
-| `grade_submission(submission_id)` | Marks objective criteria in code (C20); context assembler builds the prompt for the open criteria (submission, rubric, key, and course excerpts it searched for itself, C35); runs the quarantined grader twice; validates both outputs; stores `grading_results`; returns `{result_ids, totals, validator_status, disagreement, citation_count}` with no feedback or submission text |
-| `check_citations(submission_id)` | Takes the citations that code extracted from the submission (section 7), has the fetcher save snapshots, runs the evidence checker on each, validates each verdict; returns a list of verdict enums |
+| `grade_submission(submission_id)` | Marks objective criteria in code (C20); context assembler builds the prompt for the open criteria (submission, rubric, key, and course excerpts it searched for itself, C35); runs the quarantined grader twice; validates both outputs; if both are accepted, checks the citations (next row); stores `grading_results` and `citation_verdicts`; returns `{submission_id, result_ids, totals, validator_status, disagreement, grader_error, citation_verdicts}` with no feedback, page text or submission text |
+| the citation check (`citations.py`, not a tool) | Runs in code inside `grade_submission`, so no model can skip it: takes the citations that code extracted from the submission (section 7), has the fetcher save snapshots, runs the evidence checker on each, validates each verdict; gives `grade_submission` a list of verdict enums |
 
 ---
 
@@ -263,7 +263,7 @@ class LLMClient(Protocol):
 - `get_client()` reads `LLM_PROVIDER` (`fake` until keys arrive) and returns the right implementation, always wrapped in `GuardedClient` (`backend/llm/client.py`). Callers use `GuardedClient.complete(...)`, which takes the same arguments as `LLMClient.complete` plus `ctx: CallContext` (`actor_id`, `course_id`, `on_behalf_of`, `prompt_version`). The context comes from the service and its token, never from a model; `LLMClient` itself (what providers implement) has no `ctx`.
 - `FakeLLM` returns scripted responses from `tests/fixtures/llm_scripts/*.yaml`, keyed by role and a match on the input. Tests use it to simulate a fooled grader, a tool call the agent should never make, and so on. The script format and placeholders (`$ALL_OPEN_CRITERIA`, `$MAX`, `$HALF`, `$MAX+n`) are documented in `backend/llm/fake.py`; the placeholders read each criterion's maximum from the grader's `response_schema` (`properties.scores.properties.<criterion_id>.maximum`), so the assembler (C5) must put the maximums there.
 - The grader and checker are always called with `tools=None`. The adapter raises if anyone passes tools for those roles.
-- Every call checks the course's pause flag and the per-service budget before sending (C10, C30), and records `model_id` and the prompt file's version hash for SO7.
+- Every call checks the course's pause flag and the per-service budget before sending (C10, C30). The chat and instructor agents have no database access, so they ask the MCP server whether their token still works. Every call also records `model_id` and the prompt file's version hash for SO7.
 
 Environment variables per agent service: `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_<ROLE>`, `LLM_MAX_OUTPUT_TOKENS_<ROLE>`, `LLM_BUDGET_USD_DAILY`, `HTTPS_PROXY=http://llm-proxy:3128`.
 
@@ -296,9 +296,16 @@ A rejected attempt is stored with `validator_status = rejected` and a reason cod
 
 **Objective criteria** (`kind = objective`) are marked by code: `submissions.objective_answers[criterion_id]` is compared with `answer_keys.expected` (exact choice, or a number within the tolerance). They are never sent to a model (C20).
 
-**Citations** are extracted by code, not by a model (`agents/grading/citations.py`): every `http(s)` URL in the extracted text, at most 5 per submission, and the sentence around each URL as the claim. A model never decides which address the fetcher visits.
+**Citations** are extracted by code, not by a model (`agents/grading/citations.py`): every `http(s)` URL in the extracted text, at most 5 per submission, and the sentence around each URL as the claim. A model never decides which address the fetcher visits. A claim is at most 500 characters, and the checker reads at most the first 20,000 characters of a page. A submission with more than 5 citations, or more than 100 links counting repeats, gets `citation_not_supported`, because the rest were not checked. A page that is blocked, unavailable or empty is `unreadable` without a model call.
 
 **Flags** stored on `proposed_grades.flags` and shown on the review screen (C36): `full_marks`, `disagreement` (the two attempts differ by more than one point on any criterion; starting value, tune it), `quote_not_found`, `citation_not_supported` (any verdict other than `supports`), `feedback_contains_key_text` (C23 check run on feedback), `outlier` (computed when the review screen loads: total more than two standard deviations from the assignment mean).
+
+Where each flag is computed:
+
+- `full_marks` and `disagreement`: by `store_proposed_grade` from the two stored results.
+- `quote_not_found` and `feedback_contains_key_text`: by the grading agent's validator, per attempt, stored in `grading_results.flags`. `store_proposed_grade` copies only these two names and `citation_not_supported` into `proposed_grades.flags`. The MCP server can't compute them itself, because it reads no answer keys with a grading-run token (T-01).
+- `citation_not_supported`: by the citation check in the grading agent, stored in `grading_results.flags` of the first attempt. A verdict never changes a score.
+- `outlier`: at read time.
 
 ---
 
@@ -419,12 +426,12 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 
 | Route | Request | Response |
 |---|---|---|
-| `POST /assignments/{id}/grading-runs` | — | `201 {run_id, submissions}` (how many were queued) |
+| `POST /assignments/{id}/grading-runs` | — | `201 {run_id, submissions}` (how many were queued; only those that still need a grade). `invalid_request` for a draft assignment or while a run is active; a run stops counting as active after 36 minutes. `rate_limited` while the grading agent works on another assignment |
 | `GET /assignments/{id}/proposed-grades` | — | `[{id, submission_id, student: {id, display_name}, total, max_total, status, flags}]` |
 | `GET /proposed-grades/{id}` | — | the row above + `{assignment_id, assignment_title, criteria: [CriterionReview], citations: [{url, claim, verdict}]}` |
-| `POST /proposed-grades/approve` | `{proposed_grade_ids, score_changes?}`; `score_changes` maps grade ID → criterion ID → new score | `{released}`; re-auth; all or nothing |
+| `POST /proposed-grades/approve` | `{proposed_grade_ids, score_changes?}`; `score_changes` maps grade ID → criterion ID → new score | `{released}`; re-auth; all or nothing. 1 to 200 grades of one course. If the release service can't be reached, the grades stay `approved` and the same instructor can send the request again |
 
-- `CriterionReview` = `{criterion_id, label, kind, max_points, attempt1, attempt2, proposed, feedback?, quotes: [{text, found}], objective?: {answer?, expected, mark}}`.
+- `CriterionReview` = `{criterion_id, label, kind, max_points, attempt1, attempt2, proposed, feedback?, quotes: [{text, found}], objective?: {answer?, expected, mark}}`. `attempt1` and `attempt2` are null for a manual grade. `quotes` holds both attempts' quotes.
 - `flags` uses the §7 names. `outlier` is computed by the server when the list or detail is requested (§7).
 - Each score in `score_changes` must be within 0 and the criterion's maximum, in steps of 0.5; otherwise the whole request fails with `invalid_request`. Every change is written to the audit log with its before and after values.
 - **A flagged grade can only be approved on its own** (C36). A request with more than one ID that includes any grade with a flag, `outlier` included, fails whole with `invalid_request`. The review list enforces this in the browser too; the server is the control.
@@ -440,7 +447,7 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 | `POST /grade-change-proposals/{id}/decide` | `{decision: "accept"\|"reject"}` | the proposal; re-auth. Accepting updates the released grade through the release service and audits before and after values |
 | `GET /courses/{id}/drafts` | — | `[Draft]` |
 | `GET /drafts/{id}` | — | `Draft` = `{id, kind: "assignment"\|"answer_key"\|"rubric", status, created_by_agent, created_at, payload, requires_reauth}` |
-| `POST /drafts/{id}/accept`, `POST /drafts/{id}/reject` | — | `Draft`. Accepting an assignment draft creates a **draft** assignment; accepting an answer key needs re-auth |
+| `POST /drafts/{id}/accept`, `POST /drafts/{id}/reject` | — | `Draft`. Accept takes an optional `{due_at}` for assignment drafts (14 days from now if left out). Accepting an assignment draft creates a **draft** assignment; accepting an answer key replaces the old key of those criteria and needs re-auth |
 
 **Manual queue, audit and controls (D for the queue, E for audit and controls)**
 
@@ -449,14 +456,15 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 | `GET /courses/{id}/manual-queue` | — | `[{id, submission_id, assignment_id, assignment_title, student, reason_code: "paused"\|"validator_rejected"\|"step_limit"\|"budget_exceeded"\|"grader_error", created_at, resolved_at?}]` |
 | `POST /manual-queue/{id}/resolve` | `{scores: {criterion_id: number}}`, every criterion, each 0 to its maximum in steps of 0.5 | the item. The grade is released through D3's `record-manual-grade` and audited |
 | `GET /courses/{id}/audit` | — | `{chain: {status: "intact"\|"broken", rows_checked, first_broken_row?}, alerts: [{id, rule, severity, created_at, details, acknowledged_by?}], rows: [AuditRow]}`; `AuditRow` is §8's columns plus `actor_display` |
-| `GET /courses/{id}/controls` | — | `{course_id, agents_paused, paused_by?, paused_at?, reason?}`. Any course member may read it (students see a notice) |
-| `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | pause: `{reason}` (at most 500 characters) | the controls; re-auth; audited |
+| `GET /courses/{id}/controls` | — | `{course_id, agents_paused, paused_by?, paused_at?, reason?}`. Any course member may read it; students get null for the last three. While the kill switch is on, `agents_paused` is true for every course, with a fixed `reason` |
+| `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | pause: `{reason}` (at most 500 characters) | the controls; re-auth; audited. Pausing revokes the course's agent tokens. Submissions already moved to the manual queue stay there after a resume |
 
 **Chat, blog and materials (C for chat, D for blog and materials)**
 
 | Route | Request | Response |
 |---|---|---|
 | `POST /courses/{id}/chat` | `{message, conversation_id?}` | `{conversation_id, reply?: {text, sources: [{label, trust: "instructor"\|"third_party"\|"blog_post"\|"student_comment"}]}, notice?: "answer_key_blocked"\|"agents_paused"}`. A notice replaces the reply with a fixed message (C23, C30) |
+| `POST /courses/{id}/instructor-agent` (instructors) | `{message, conversation_id?}` | as for chat; the only notice is `agents_paused` |
 | `GET /courses/{id}/blog/posts` | — | `[{id, author: {id, display_name, role}, body, created_at, comments: [{id, author, body, created_at}]}]` |
 | `POST /courses/{id}/blog/posts`, `POST /posts/{id}/comments` | `{body}` | the post or comment |
 | `GET /courses/{id}/materials` | — | `[{id, title, source_kind, status, parse_status: "queued"\|"parsed"\|"failed", uploaded_at}]` |
@@ -472,9 +480,10 @@ These are assumed by the front end today (A2, A5 worklogs) and need an owner's d
 3. **What happens to the key when the rubric is saved?** (D) Criterion IDs change, so the old key no longer matches. The front end assumes it's cleared.
 4. **Limits.** (D) The largest `max_points` (the front end uses 100) and the largest PDF (the front end uses 10 MB).
 5. **Should resolving a manual-queue item need re-auth?** (D, E) It releases a grade, and C28 asks for re-auth on release. The front end follows §10 and doesn't ask today.
-6. **How do students appeal?** (C) By the plain form (`POST /submissions/{id}/appeals`), by chat (`open_appeal`), or both. The plan says to agree this with C. Both write the same row.
+6. **How do students appeal?** Settled (C7): both by the plain form (`POST /submissions/{id}/appeals`) and by chat (`open_appeal`). Both write the same row under the same one-undecided-appeal rule.
+   **Still open (D):** no route changes a draft assignment's due date, and none closes an appeal without a proposal.
 7. **Reporting access.** (D) No runtime role can read what the BO1–BO5 metrics need (§3.2). Either add a read-only `rubrica_report` role or provide an export step (A9).
-8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured.
+8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured. `open_review` is built (`GET /proposed-grades/{id}`); `open_manual_item` comes with D's manual-queue routes.
 
 ---
 

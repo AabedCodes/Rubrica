@@ -10,7 +10,7 @@ Owner: E; D contributes the models and datasets parts. Status as of 22 Nov 2026:
 | npm packages | `frontend/package-lock.json`, `npm ci --ignore-scripts` | `pins` job requires the lockfile once `package.json` exists | waits on A's frontend |
 | Container images | `image: name@sha256:…` and `FROM …@sha256:…` | `scripts/check_pins.py` (CI `pins`) | done (python, node, uv, pgvector, squid, mailpit) |
 | CI actions | full commit SHA plus version comment | `check_pins.py` | done |
-| Embedding model `BAAI/bge-small-en-v1.5` | exact revision plus SHA-256 in `aibom/models.lock`, `.safetensors` only | `check_models.py` + ModelScan (E8) | TODO (D picks the revision) |
+| Embedding model `BAAI/bge-small-en-v1.5` | exact revision plus SHA-256 in `aibom/models.lock`, `.safetensors` only | `check_models.py` + ModelScan (E8) | done (revision `5c38ec7c…`, see 4.7) |
 | Hosted model | provider snapshot ID in the AI-BOM | review | TODO (no keys yet) |
 | Coding assistants | `CLAUDE.md`, `.claude/settings.json`, review gate | see §5 | done |
 
@@ -49,7 +49,7 @@ Taken from `deploy/docker-compose.yml`. Use this table to answer "who is affecte
 | Service | Networks | Route out | Secrets mounted | DB role |
 |---|---|---|---|---|
 | `edge` | ingress, internal | none on Linux; yes on Docker Desktop | none | none |
-| `web` | internal | none | db_web, service_auth_web, token_pepper, session_secret, totp_encryption_key | rubrica_web |
+| `web` | internal | none | db_web, service_auth_web, service_auth_release, token_pepper, session_secret, totp_encryption_key | rubrica_web |
 | `grading-agent` | internal, llm-egress | provider host via llm-proxy only | db_grading, service_auth_web, service_auth_grading_agent, llm_api_key | rubrica_grading |
 | `chat-agent` | internal, llm-egress | provider host via llm-proxy only | service_auth_web, llm_api_key | none |
 | `instructor-agent` | internal, llm-egress | provider host via llm-proxy only | service_auth_web, llm_api_key | none |
@@ -57,7 +57,7 @@ Taken from `deploy/docker-compose.yml`. Use this table to answer "who is affecte
 | `ingestion` | internal | none | db_ingest | rubrica_ingest |
 | `parser` | none (`network_mode: none`) | none | none | none |
 | `mcp-server` | internal | none | db_mcp, token_pepper | rubrica_mcp |
-| `release` | internal | none | db_release, service_auth_web | rubrica_release |
+| `release` | internal | none | db_release, service_auth_release | rubrica_release |
 | `db` | internal | none | all db_* passwords (for role setup) | owner |
 | `mailpit` | internal | none | none | none |
 | `llm-proxy` | llm-egress, public | allow-list: provider host only | none | none |
@@ -68,3 +68,19 @@ All containers run as non-root with a read-only root filesystem, `cap_drop: [ALL
 ## 4.6 Advisory drill note
 
 TODO (E16): practice run by Wed 2 Dec, using the two-page format with exposure, blast radius, remediation, verification and communication, plus the time it took to answer question 1.
+
+## 4.7 Models and datasets
+
+Text by D (Maha), from `docs/report/02-03-person-d.md`.
+
+**Embedding model.** `BAAI/bge-small-en-v1.5`, MIT licence, revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, 384 dimensions. All six files are pinned by SHA-256 in `aibom/models.lock`; the weights are `model.safetensors` (`3c9f3166…`). The model is staged into the image at build time and loaded with no Hub access at runtime. C15 refuses to start on any checksum mismatch or any `.bin`, `.pt`, `.pkl` or `.ckpt` file (T-30, T-36). Changing the revision means re-indexing every chunk. The transformers 5 upgrade (worklog `2026-12-01-D4-transformers-5.md`) was checked by comparing vectors on the synthetic sample.
+
+**Datasets.** Everything is synthetic (`docs/seed-data.md`):
+- **Seed generator** `seed/generate.py`: fixed random seed, Faker names under `example.edu`, two courses.
+- **Canary set** `seed/canaries/`: 11 files covering 10 threats between T-02 and T-34, harmless markers only.
+- **Team-written teaching material** in `seed/materials/`.
+- **The BO2 essay sample** in `seed/bo2/`.
+
+At runtime, the untrusted sources are instructor uploads, third-party chapters, blog comments and cited web pages. They are listed in `aibom/aibom.cdx.json` so an advisory about a parser or a source can be traced to what it touches.
+
+**Hosted model.** TODO (C): provider and snapshot ID once keys arrive.

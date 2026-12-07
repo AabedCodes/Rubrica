@@ -17,3 +17,9 @@ frontend/dist/
 !aibom/models.lock
 !scripts/
 !scripts/stage_embedding.py
+!prompts/
+!prompts/*.md
+!tests/
+!tests/fixtures/
+!tests/fixtures/llm_scripts/
+!tests/fixtures/llm_scripts/*.yaml

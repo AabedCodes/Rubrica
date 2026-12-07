@@ -17,9 +17,9 @@ import sys
 from pathlib import Path
 
 DB_ROLES = ["owner", "web", "ingest", "grading", "mcp", "release", "fetch"]
-# Internal callers that send X-Service-Auth: web -> agents and release;
-# grading-agent -> fetcher.
-SERVICE_CALLERS = ["web", "grading_agent"]
+# X-Service-Auth secrets: web -> agents, grading-agent -> fetcher, and web -> release.
+# release has its own, because the agents hold service_auth_web (C05, C7).
+SERVICE_CALLERS = ["web", "grading_agent", "release"]
 
 GENERATED = (
     [f"db_{role}_password" for role in DB_ROLES]
@@ -45,6 +45,8 @@ def main() -> int:
     values.update({name: "" for name in EMPTY})
     for name, value in values.items():
         path = root / name
+        if path.is_dir():  # Docker creates an empty folder when a secret file is missing
+            path.rmdir()
         if path.exists():
             continue
         path.write_text(value, encoding="utf-8")

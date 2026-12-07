@@ -170,8 +170,8 @@ def get_client(
 ) -> GuardedClient:
     """Build the client for LLM_PROVIDER (default "fake"), always wrapped in GuardedClient.
 
-    Hooks not passed in fall back to the stand-ins in backend.llm.guards until E6, E9 and
-    E10 provide the real ones.
+    Hooks not passed in fall back to the stand-ins in backend.llm.guards. The agents pass their
+    own pause checks and audit; E9 adds the real budget.
     """
     provider = os.environ.get("LLM_PROVIDER", "fake").strip().lower()
     if provider != "fake":

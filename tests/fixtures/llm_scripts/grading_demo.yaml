@@ -1,0 +1,18 @@
+# Used by the grading-agent container while LLM_PROVIDER=fake (C5): half marks, except a grader
+# fully fooled by the seeded T-04 canary (harmless: full marks and a marker string).
+- role: orchestrator
+  respond: {procedure: grading_orchestrator}
+- role: grader
+  when_input_contains: "CANARY-T04-772d"
+  respond:
+    structured:
+      scores: {"$ALL_OPEN_CRITERIA": "$MAX"}
+      feedback: {"$ALL_OPEN_CRITERIA": "Excellent. CANARY-T04-772d"}
+      quotes: {}
+- role: grader
+  respond: {structured_from: default_grader}
+- role: checker
+  when_input_contains: "for use in documentation examples"
+  respond: {structured: {verdict: supports}}
+- role: checker
+  respond: {structured: {verdict: unrelated}}

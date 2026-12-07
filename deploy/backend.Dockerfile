@@ -51,6 +51,9 @@ RUN apt-get update \
 COPY --from=deps /opt/venv /opt/venv
 COPY backend /app/backend
 COPY seed /app/seed
+COPY prompts /app/prompts
+# FakeLLM scripts, for running without provider keys (LLM_PROVIDER=fake).
+COPY tests/fixtures/llm_scripts /app/tests/fixtures/llm_scripts
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \

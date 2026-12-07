@@ -8,13 +8,18 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic==1.16.2",
     "argon2-cffi==25.1.0",
+    "cryptography==50.0.2",
     "faker==37.4.0",
+    "mcp==2.3.0",
+    "fastapi==0.165.0",
     "mistune==3.3.4",
     "pgvector==0.4.1",
     "psycopg[binary]==3.2.9",
+    "pyotp==2.12.1",
     "pypdf==7.1.0",
     "pyyaml==6.0.4",
     "sqlalchemy==2.0.41",
+    "uvicorn==0.54.0",
 ]
 
 [project.optional-dependencies]
@@ -32,6 +37,17 @@ dev = [
 
 [tool.uv]
 package = false
+# Transitive versions held back by the admission check (CLAUDE.md, T-16): uv picked releases
+# under 14 days old on 5 Dec 2026 (C2 worklog). httpx2 is the official mcp SDK's HTTP client
+# (github.com/pydantic/httpx2); its name-similarity flag was reviewed and accepted by B.
+constraint-dependencies = [
+    "cryptography==50.0.2",
+    "httpcore2==2.16.2",
+    "httpx2==2.16.2",
+    "opentelemetry-api==1.45.2",
+    "sse-starlette==3.7.0",
+    "uvicorn==0.54.0",
+]
 
 [[tool.uv.index]]
 name = "torch-cpu"

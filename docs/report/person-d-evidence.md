@@ -51,7 +51,7 @@ verification report and traceability rows. The Person D cases are in
 |---|---|
 | Grading and chat agents | T-03 needs recorded grading and orchestrator prompts, score validation, and the pending-approval assertion, plus the live model comparison. T-06 needs the MCP argument rejection and full chat feedback response. T-13 needs the actual grader prompt. T-20 needs the API source label and the live attribution run. |
 | Authenticated routes | T-14 needs the multipart request against the real route with forged metadata. T-29 needs the route response that presents the fixed rejection message. T-34 needs the authenticated download. T-09 needs the real storage and return path to apply the server policy. |
-| Grade release | Exercise expired re-authentication, a cross-course grade, a batch with an invalid override, a successful release, and a retry. For denied cases verify no grade change and no notification. For success verify the audit record, released grade, and the Mailpit message tied to that release. |
+| Grade release | Service level done on 6 Dec (`tests/authz/test_d3_release.py`, worklog `2026-12-06-D3-grade-release.md`): expired re-authentication, cross-course grade, invalid overrides, flagged batch, successful release with audited before/after values, retry, mail failure, appeal decision, manual grade, CSV export. Still needed: the same cases through the authenticated HTTP routes (after E4) and one delivery into the real Mailpit container. |
 | Citation integration | Apply the grading-agent caller, hosted fixtures, and plain HTTP decision. The T-08 deterministic case covers the application and audit path with substituted network responses. |
 
 
