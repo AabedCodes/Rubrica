@@ -1,5 +1,5 @@
 """Start and review grading runs in one process (C5): web route -> grading agent -> MCP server
--> PostgreSQL, on FakeLLM. Synthetic data only."""
+-> PostgreSQL, on FakeLLM, and web route -> release service. Synthetic data only."""
 
 from __future__ import annotations
 
@@ -8,15 +8,19 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, insert, text
+from starlette.testclient import TestClient
 
 from backend.agents.grading import service
 from backend.app import internal
 from backend.db.models import AnswerKey, Assignment, RubricCriterion, Submission
 from backend.identity import tokens
 from backend.llm import fake
+from backend.release import grades
+from backend.release import service as release_service
 from tests.support import mcp
 from tests.support.api_clients import make_client
 from tests.support.chat import VECTOR
+from tests.support.instructor import RELEASE_KEY, ask_release
 
 
 class Grading:
@@ -31,10 +35,17 @@ class Grading:
         monkeypatch.setattr(fake, "_installed", self.llm)
         monkeypatch.setattr(tokens, "_pepper", lambda: b"CANARY-T19-c5a8")
         monkeypatch.setattr(internal, "_post", self._post)
-        mcp.services(monkeypatch, "rubrica_web", "rubrica_mcp", "rubrica_grading")
+        roles = ("rubrica_web", "rubrica_mcp", "rubrica_grading", "rubrica_release")
+        mcp.services(monkeypatch, *roles)
+        self.emails: list = []
+        monkeypatch.setattr(grades, "mailpit_sender", lambda: self.emails.append)
+        self.release_headers = {"X-Service-Auth": RELEASE_KEY}
+        self.release = TestClient(release_service.create_app(RELEASE_KEY.encode()))
         self.client = make_client(world, "instructor1")
 
     def _post(self, url: str, body: dict, secret: str, _timeout: int) -> dict:
+        if secret == "service_auth_release":  # noqa: S105 (a name)
+            return ask_release(self.release, url, body, RELEASE_KEY)
         assert (url, secret) == ("http://grading-agent:8000/runs", "service_auth_web")
         self.handed_over.append(body)
         run = service.RunRequest.model_validate(body)
@@ -50,6 +61,16 @@ class Grading:
         """Student name -> review row."""
         rows = self.client.get(f"/assignments/{self.assignment}/proposed-grades").json
         return {r["student"]["display_name"]: r for r in rows}
+
+    def approve(self, *names: str, changes: dict | None = None):
+        rows = self.review()
+        body = {"proposed_grade_ids": [rows[n]["id"] for n in names]}
+        if changes is not None:
+            body["score_changes"] = {rows[n]["id"]: scores for n, scores in changes.items()}
+        return self.client.post("/proposed-grades/approve", body)
+
+    def statuses(self) -> dict[str, str]:
+        return {name: row["status"] for name, row in self.review().items()}
 
     def sql(self, query: str, **params) -> list:
         with self.world.owner.begin() as conn:

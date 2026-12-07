@@ -429,7 +429,7 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 | `POST /assignments/{id}/grading-runs` | — | `201 {run_id, submissions}` (how many were queued; only those that still need a grade). `invalid_request` for a draft assignment or while a run is active; a run stops counting as active after 36 minutes. `rate_limited` while the grading agent works on another assignment |
 | `GET /assignments/{id}/proposed-grades` | — | `[{id, submission_id, student: {id, display_name}, total, max_total, status, flags}]` |
 | `GET /proposed-grades/{id}` | — | the row above + `{assignment_id, assignment_title, criteria: [CriterionReview], citations: [{url, claim, verdict}]}` |
-| `POST /proposed-grades/approve` | `{proposed_grade_ids, score_changes?}`; `score_changes` maps grade ID → criterion ID → new score | `{released}`; re-auth; all or nothing |
+| `POST /proposed-grades/approve` | `{proposed_grade_ids, score_changes?}`; `score_changes` maps grade ID → criterion ID → new score | `{released}`; re-auth; all or nothing. 1 to 200 grades of one course. If the release service can't be reached, the grades stay `approved` and the same instructor can send the request again |
 
 - `CriterionReview` = `{criterion_id, label, kind, max_points, attempt1, attempt2, proposed, feedback?, quotes: [{text, found}], objective?: {answer?, expected, mark}}`. `attempt1` and `attempt2` are null for a manual grade. `quotes` holds both attempts' quotes.
 - `flags` uses the §7 names. `outlier` is computed by the server when the list or detail is requested (§7).

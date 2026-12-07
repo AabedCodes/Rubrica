@@ -27,6 +27,15 @@ from tests.support.chat import VECTOR, ScriptedModel
 WEB_KEY, RELEASE_KEY = "CANARY-T19-c7a1", "CANARY-T19-c7b2"
 
 
+def ask_release(service: TestClient, url: str, body: dict, key: str) -> dict:
+    """What internal._post does, against the release service in this process."""
+    path = url.removeprefix("http://release:8000")
+    reply = service.post(path, json=body, headers={"X-Service-Auth": key})
+    if reply.status_code >= 400:
+        raise HTTPError(url, reply.status_code, "", None, io.BytesIO(reply.content))
+    return reply.json()
+
+
 class InstructorAgent:
     def __init__(self, world, monkeypatch, name: str = "instructor1") -> None:
         self.world = world
@@ -47,13 +56,7 @@ class InstructorAgent:
         if url == "http://instructor-agent:8000/turn":
             turn = Turn.model_validate(json.loads(json.dumps(body)))
             return jsonable_encoder(run_turn(turn, transport_factory=mcp.asgi_transport))
-        path = url.removeprefix("http://release:8000")
-        reply = self.release.post(
-            path, json=body, headers={"X-Service-Auth": internal._secret(secret)}
-        )
-        if reply.status_code >= 400:
-            raise HTTPError(url, reply.status_code, "", None, io.BytesIO(reply.content))
-        return reply.json()
+        return ask_release(self.release, url, body, internal._secret(secret))
 
     def say(self, message: str, *steps, course: str = "course1"):
         self.model = ScriptedModel(*steps)

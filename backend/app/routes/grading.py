@@ -1,24 +1,27 @@
-"""Start grading runs and review their results (C5; 01-interfaces.md §7, §10.2; C29, C30, C36;
-T-04). Instructors of the course only. Approving a grade is D's route.
+"""Start grading runs, review their results and approve grades (C5, D3; 01-interfaces.md §7,
+§10.2; R10, C05, C28, C29, C30, C36; T-04, T-31). Instructors of the course only.
 """
 
 from datetime import timedelta
 from statistics import fmean, pstdev
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 from sqlalchemy import text
 
 from backend.agents.grading.validator import contains_quote
 from backend.app import agent_turns, internal
 from backend.app.errors import ApiError
+from backend.app.grade_approval import MAX_BATCH, approve_grades
 from backend.app.records import expected_text, grading_member
-from backend.app.security import ROLE, Member, SignedIn
+from backend.app.security import ROLE, Member, SignedIn, require_reauth
 from backend.common import audit
 from backend.db.session import SessionContext, session
 from backend.identity import tokens
-from backend.release.grades import proposed_scores
+from backend.identity.sessions import CurrentUser
+from backend.release.grades import ReleaseOutcome, ReleaseRefused, proposed_scores
 
 router = APIRouter()
 
@@ -96,7 +99,7 @@ def _scores(grade: dict) -> dict[str, float]:
 
 
 def review_rows(db, assignment_id: UUID) -> list[dict[str, Any]]:
-    """The review list. `flags` includes `outlier`, so D's approve route can use this for C36."""
+    """The review list. `flags` includes `outlier`, which approve() needs for C36."""
     grades = db.scalar(text("SELECT public.assignment_grades(:id)"), {"id": assignment_id})
     totals = {g["id"]: sum(_scores(g).values()) for g in grades}
     counted = [totals[g["id"]] for g in grades if g["status"] != "rejected"]
@@ -180,6 +183,61 @@ def proposed_grade(grade_id: UUID, user: SignedIn) -> dict[str, Any]:
         "criteria": [_criterion(c, grade) for c in grade["criteria"] or []],
         "citations": grade["citations"],
     }
+
+
+# ---------------------------------------------------------------- approve
+
+
+class ApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposed_grade_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_BATCH)]
+    score_changes: dict[UUID, dict[UUID, StrictInt | StrictFloat]] | None = None
+
+
+def _check_scores(grade: dict, changes: dict[str, float]) -> None:
+    """Every criterion has a score, and each change is 0 to its maximum in steps of 0.5."""
+    maximum = {c["id"]: c["max_points"] for c in grade["criteria"] or []}
+    complete = set(_scores(grade) | changes) == set(maximum)
+    if not complete or not all(0 <= v <= maximum[k] and v * 2 % 1 == 0 for k, v in changes.items()):
+        raise ApiError("invalid_request")
+
+
+@router.post("/proposed-grades/approve")
+def approve(
+    body: ApproveRequest, user: Annotated[CurrentUser, Depends(require_reauth)]
+) -> dict[str, int]:
+    """Approve and release (R10). Everything that can be refused is checked before
+    approve_grades(), which can't undo an approval if the release is refused."""
+    ids = body.proposed_grade_ids
+    changes = {
+        grade: {str(criterion): score for criterion, score in scores.items()}
+        for grade, scores in (body.score_changes or {}).items()
+    }
+    member = grading_member(user, "grade", ids[0])
+    with session(ROLE, member.context()) as db:
+        assignments = set()
+        for grade_id in ids:
+            grade = db.scalar(text("SELECT public.grade_detail(:id)"), {"id": grade_id})
+            if grade is None:  # unknown, or in another course
+                raise ApiError("not_found")
+            _check_scores(grade, changes.get(grade_id, {}))
+            assignments.add(UUID(grade["assignment_id"]))
+        if len(ids) > 1:  # C36: a flagged grade goes alone. Only review_rows knows `outlier`.
+            rows = [row for a in assignments for row in review_rows(db, a)]
+            if any(row["flags"] and UUID(row["id"]) in ids for row in rows):
+                raise ApiError("invalid_request")
+
+    def release(_context, _session_id, items) -> ReleaseOutcome:
+        sent = [
+            {"proposed_grade_id": str(i.proposed_grade_id), "overrides": i.overrides} for i in items
+        ]
+        return ReleaseOutcome(**internal.release("release-grades", member, items=sent))
+
+    try:
+        return approve_grades(member.context(), user.session_id, ids, changes, release=release)
+    except ReleaseRefused as refused:
+        raise ApiError(refused.code) from None
 
 
 @router.get("/submissions/{submission_id}/extracted-text")
