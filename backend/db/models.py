@@ -126,7 +126,7 @@ class AnswerKey(Identified, Base):
     version: Mapped[int] = mapped_column(server_default="1")
 
 
-class Material(Identified, Base):
+class Material(Identified, Created, Base):
     __tablename__ = "materials"
     __table_args__ = (
         CheckConstraint("source_kind IN ('instructor', 'third_party')", name="source_kind"),

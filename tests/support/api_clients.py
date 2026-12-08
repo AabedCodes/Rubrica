@@ -62,9 +62,17 @@ class Client:
     totp_secret: str = ""
 
     def request(
-        self, method: str, path: str, json: Any = None, *, csrf: str | None = None, raw=False
+        self,
+        method: str,
+        path: str,
+        json: Any = None,
+        *,
+        csrf: str | None = None,
+        raw=False,
+        form: dict | None = None,
     ) -> Reply:
-        """`csrf=None` fetches a valid token for state-changing requests; "" sends none."""
+        """`csrf=None` fetches a valid token for state-changing requests; "" sends none. A bytes
+        value in `form` is sent as a PDF file."""
         headers = {"host": "localhost", "x-forwarded-for": self.ip}
         if method not in ("GET", "HEAD") and csrf is None:
             csrf = self.get("/auth/csrf").json["csrf_token"]
@@ -75,6 +83,10 @@ class Client:
         body = b""
         if json is not None:
             body, headers["content-type"] = jsonlib.dumps(json).encode(), "application/json"
+        if form is not None:
+            body, headers["content-type"] = _multipart(form)
+        if body:
+            headers["content-length"] = str(len(body))
         self.world._patch.setenv("DB_ROLE", "rubrica_web")
         reply = asyncio.run(_call(self.app, method, path if raw else f"/api{path}", headers, body))
         for line in (v for k, v in reply.headers if k == "set-cookie"):
@@ -103,6 +115,18 @@ class Client:
 
     def reauth(self) -> Reply:
         return self.post("/auth/reauth", {"code": self.code()})
+
+
+def _multipart(form: dict) -> tuple[bytes, str]:
+    parts = []
+    for name, value in form.items():
+        head = f'Content-Disposition: form-data; name="{name}"'
+        if isinstance(value, bytes):
+            head += '; filename="x.pdf"\r\nContent-Type: application/pdf'
+        else:
+            value = value.encode()
+        parts.append(b"--XX\r\n" + head.encode() + b"\r\n\r\n" + value + b"\r\n")
+    return b"".join(parts) + b"--XX--\r\n", "multipart/form-data; boundary=XX"
 
 
 async def _call(app, method: str, path: str, headers: dict[str, str], body: bytes) -> Reply:

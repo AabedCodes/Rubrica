@@ -17,7 +17,17 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
 from backend.app.errors import ApiError, error_response
-from backend.app.routes import auth, chat, controls, courses, grading, instructor
+from backend.app.routes import (
+    assignments,
+    auth,
+    chat,
+    content,
+    controls,
+    courses,
+    grading,
+    instructor,
+    oversight,
+)
 from backend.app.security import security_middleware
 from backend.identity.tokens import TokenMaskFilter
 
@@ -29,6 +39,9 @@ ROUTERS = (
     chat.router,
     instructor.router,
     grading.router,
+    assignments.router,
+    content.router,
+    oversight.router,
 )
 
 

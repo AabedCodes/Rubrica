@@ -8,6 +8,7 @@ restart can't reset it and an agent can't raise it.
 AGENT_MESSAGES_PER_MINUTE = 10  # per user, chat and instructor agent counted separately
 AGENT_MESSAGES_PER_DAY = 200
 UPLOADS_PER_HOUR = 20  # per user, submissions and course material together
+UPLOADS_AT_ONCE = 4  # they wait in web's /tmp, which holds 64 MB
 
 MAX_BODY_BYTES = 1_000_000  # any other request
 MAX_UPLOAD_BODY_BYTES = 10_500_000  # a 10 MB file plus the form around it

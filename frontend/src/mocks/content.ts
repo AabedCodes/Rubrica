@@ -143,6 +143,18 @@ export const contentHandler: MockHandler = (req: MockRequest, ctx: MockContext) 
     return json(200, a.answerKey);
   }
 
+  // MOCK(D6): §10 POST /assignments/{id}/answer-key/accept (re-auth, C28)
+  if ((p = route("POST", "/api/assignments/:id/answer-key/accept", req))) {
+    const a = visibleAssignment(ctx, p.id);
+    if (!a) return error(404, "not_found");
+    const denied = instructorOnly(ctx);
+    if (denied) return denied;
+    if (!ctx.reauthFresh()) return error(401, "reauth_required");
+    if (!a.answerKey) return error(404, "not_found");
+    a.answerKey = { ...a.answerKey, status: "approved" };
+    return json(200, a.answerKey);
+  }
+
   // MOCK(D6): §10 POST /assignments/{id}/publish (re-auth, C28)
   if ((p = route("POST", "/api/assignments/:id/publish", req))) {
     const a = visibleAssignment(ctx, p.id);

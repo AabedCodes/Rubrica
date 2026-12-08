@@ -145,9 +145,9 @@ class GradeSubmission:
                 .order_by(RubricCriterion.position)
             ).all()
             key_rows = db.execute(
-                select(AnswerKey.criterion_id, AnswerKey.content, AnswerKey.expected).where(
-                    AnswerKey.assignment_id == job.assignment_id
-                )
+                select(AnswerKey.criterion_id, AnswerKey.content, AnswerKey.expected)
+                .where(AnswerKey.assignment_id == job.assignment_id)
+                .order_by(AnswerKey.version)  # the newest wins below
             ).all()  # RLS: approved keys only (0003 grading policy)
             criteria = [
                 assembler.Criterion(r.id, r.label, Decimal(r.max_points))

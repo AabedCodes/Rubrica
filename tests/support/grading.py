@@ -39,7 +39,7 @@ class Grading:
         monkeypatch.setattr(tokens, "_pepper", lambda: b"CANARY-T19-c5a8")
         monkeypatch.setattr(internal, "_post", self._post)
         roles = ("rubrica_web", "rubrica_mcp", "rubrica_grading", "rubrica_release")
-        mcp.services(monkeypatch, *roles, "rubrica_fetch")
+        mcp.services(monkeypatch, *roles, "rubrica_fetch", "rubrica_ingest")
         self.pages: dict[str, str] = {}  # URL -> page text; any other URL is blocked
         self.fetched: list[str] = []
         monkeypatch.setattr(fetcher, "fetch_citation", self._web)

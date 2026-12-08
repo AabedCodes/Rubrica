@@ -13,6 +13,8 @@ from backend.identity.sessions import CurrentUser
 _REVIEWABLE = text("SELECT public.reviewable_course(:kind, :id)")
 # Assignments, proposed grades and submissions, for the course's instructors.
 _GRADING = text("SELECT public.grading_course(:kind, :id)")
+# Assignments, materials, blog entries and manual-queue items, for members who may see them.
+_CONTENT = text("SELECT public.content_course(:kind, :id)")
 
 
 def _member(query, user: CurrentUser, kind: str, record_id: UUID) -> Member:
@@ -30,6 +32,18 @@ def member_for(user: CurrentUser, kind: str, record_id: UUID) -> Member:
 
 def grading_member(user: CurrentUser, kind: str, record_id: UUID) -> Member:
     return _member(_GRADING, user, kind, record_id)
+
+
+def content_member(user: CurrentUser, kind: str, record_id: UUID) -> Member:
+    return _member(_CONTENT, user, kind, record_id)
+
+
+def content_instructor(user: CurrentUser, kind: str, record_id: UUID) -> Member:
+    """403 for a student who may see the record, 404 for anyone who may not."""
+    member = content_member(user, kind, record_id)
+    if member.role != "instructor":
+        raise ApiError("forbidden")
+    return member
 
 
 def expected_text(value: dict | None) -> str | None:
