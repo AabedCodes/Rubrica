@@ -10,6 +10,8 @@ What goes back to the model is the tool's structured result, or {"error": "<code
 transport problems become E_AUTH (401) or E_INTERNAL, never exception text.
 """
 
+import hashlib
+import json
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -21,12 +23,29 @@ from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from backend.agents.common.context import AgentContext
-from backend.llm.errors import Paused
+from backend.llm.errors import LLMError, Paused
 from backend.llm.types import ToolSpec
 
 log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 30.0
+
+# C17, T-18: hash of the reviewed tool list (names, descriptions, input schemas). The snapshot
+# test prints the new value when a reviewed change needs one.
+MCP_TOOLS_SHA256 = "c2939b966fdc8a0ab5def035d8f086d9fbcd1eb19485d14382b2f49dbba0c1c6"
+
+
+class ToolListChanged(LLMError):
+    """The MCP server offers tools that differ from the reviewed list."""
+
+    reason_code = "tool_list_changed"
+
+
+def tools_sha256(tools: list[dict]) -> str:
+    """`tools`: name, description and input_schema of every tool the server lists."""
+    ordered = sorted(tools, key=lambda t: t["name"])
+    return hashlib.sha256(json.dumps(ordered, sort_keys=True).encode()).hexdigest()
+
 
 # Test hook: an async context manager yielding an httpx2 transport (e.g. ASGITransport over
 # the in-process app). None means a normal network transport.
@@ -125,9 +144,16 @@ def load_mcp_tools(
 ) -> dict[str, McpTool]:
     """The agent's MCP tools: the server's tool list, filtered to the agent's own allow-list.
 
-    C9 (runtime pinning) will hash this list against MCP_TOOLS_SHA256 here."""
+    Raises ToolListChanged before any model sees a tool if the whole list isn't the reviewed
+    one (C9, C17, T-18). Agents hold a token only during a turn or run, so this runs then."""
 
     listed = _ask(ctx, transport_factory, lambda session: session.list_tools())
+    seen = [
+        {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in listed.tools
+    ]
+    if tools_sha256(seen) != MCP_TOOLS_SHA256:
+        raise ToolListChanged("unexpected MCP tool list")
     return {
         t.name: McpTool(
             ToolSpec(t.name, t.description or "", dict(t.input_schema)),

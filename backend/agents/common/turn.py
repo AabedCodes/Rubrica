@@ -16,12 +16,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.agents.common.context import AgentContext
 from backend.agents.common.loop import LimitHit, Limits, Tool, run_loop
-from backend.agents.common.mcp_tools import TokenControls, TransportFactory, load_mcp_tools
+from backend.agents.common.mcp_tools import (
+    TokenControls,
+    ToolListChanged,
+    TransportFactory,
+    load_mcp_tools,
+)
 from backend.agents.common.prompts import load_prompt
 from backend.agents.grading.assembler import wrap
+from backend.common import settings
 from backend.llm.client import get_client
 from backend.llm.errors import BudgetExceeded, Paused
-from backend.llm.guards import InMemoryAudit
+from backend.llm.guards import InMemoryAudit, TokenBudget
 from backend.llm.types import Role
 
 log = logging.getLogger(__name__)
@@ -51,6 +57,7 @@ class BaseTurn(Strict):
     token: str = Field(repr=False)
     message: str
     history: list[Message] = []
+    token_budget: int = Field(settings.TURN_TOKENS, gt=0)  # held by the web app (C10)
 
 
 class Search:
@@ -96,7 +103,8 @@ def run_agent_turn(
     limits: Limits,
     transport_factory: TransportFactory | None = None,
 ) -> dict:
-    """{outcome, text, sources, model_calls}. outcome: answered | limit | paused | error.
+    """{outcome, text, sources, model_calls}. outcome: answered | limit | paused |
+    tool_list_changed | error.
 
     The prompt is prompts/<role>.md. `guard` replaces tools with the agent's wrapped versions.
     """
@@ -115,7 +123,11 @@ def run_agent_turn(
     try:
         loaded = load_mcp_tools(ctx, tools, transport_factory=transport_factory)
         result = run_loop(
-            client=get_client(controls=TokenControls(ctx, transport_factory), audit=calls),
+            client=get_client(
+                controls=TokenControls(ctx, transport_factory),
+                budget=TokenBudget(turn.token_budget),
+                audit=calls,
+            ),
             role=role,
             system=f"{prompt}\nAssignments:\n{json.dumps(assignments)}\n",
             messages=[
@@ -135,6 +147,9 @@ def run_agent_turn(
         outcome = "limit"
     except Paused:
         outcome = "paused"
+    except ToolListChanged:
+        log.error("%s: the MCP server's tool list is not the reviewed one", actor)
+        outcome = "tool_list_changed"
     except Exception:
         log.exception("%s turn failed", actor)
         outcome = "error"

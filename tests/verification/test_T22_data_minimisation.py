@@ -8,7 +8,7 @@ Three layers:
 1. the check itself, with the roster loaded from D1 (passes);
 2. the client agents actually get from get_client(): its roster is still empty
    (FINDING-C11-01, strict xfail until a real loader is wired in);
-3. a sweep of every prompt from the main grading workflow (skips until C4 exists).
+3. a sweep of every prompt of a whole grading run.
 """
 
 import pytest
@@ -20,6 +20,7 @@ from backend.llm.errors import PersonalDataInPrompt
 from backend.llm.fake import FakeLLM
 from backend.llm.guards import InMemoryAudit, InMemoryControls, TokenBudget
 from backend.llm.minimiser import Minimiser
+from tests.support.grading import gradable_assignment
 from tests.verification.framework import verification
 
 CANARY = "CANARY-T22-4c1e"
@@ -171,12 +172,29 @@ def test_t22_shipped_client_refuses_a_roster_email(rubrica_db, monkeypatch, obse
     threat="T-22",
     control=["C12"],
     location="backend/llm/minimiser.py:Minimiser.assert_clean",
-    canary="input: the full grading workflow over the seeded synthetic course",
+    canary="input: a grading run over two synthetic submissions",
     expected=(
         "No roster email, display name or user UUID appears in any FakeLLM recorder entry "
-        "from a full grading run; live mode repeats the check on the llm-proxy request log."
+        "from a grading run whose submissions contain no names."
     ),
 )
-def test_t22_no_identifier_in_any_prompt_of_a_grading_run(observed):
-    observed("not run: the grading workflow (C3/C4) isn't built yet")
-    pytest.skip("needs the grading agent (C3/C4, owner C) to run a full workflow")
+def test_t22_no_identifier_in_any_prompt_of_a_grading_run(
+    rubrica_db, monkeypatch, observed, evidence
+):
+    bodies = {"alice": "Synthetic answer one.", "bob": "Synthetic answer two."}
+    with gradable_assignment(rubrica_db, monkeypatch, bodies) as grading:
+        grading.start()
+        calls = grading.llm.recorder.calls
+        graded = len(grading.review())
+    prompts = [c.input_text().lower() for c in calls]
+    # "bob" is shorter than the minimiser's limit, but his email and ID are checked.
+    roster = [s for s in _d1_roster(rubrica_db) if len(s) >= 4]
+    found = [s for s in roster if any(s.lower() in p for p in prompts)]
+
+    evidence("model_calls", len(calls))
+    observed(
+        f"{graded} submissions graded with {len(calls)} model calls; {len(roster)} roster "
+        f"strings searched, {len(found)} found"
+    )
+    assert graded == 2 and calls
+    assert found == []

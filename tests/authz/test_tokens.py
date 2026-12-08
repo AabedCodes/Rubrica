@@ -19,6 +19,7 @@ from backend.db import SessionContext
 from backend.identity import tokens
 from backend.mcp_server import tools
 from tests.support import mcp as support
+from tests.support.grading import gradable_assignment
 
 MCP_ROLE = "rubrica_mcp"
 KINDS = ("student_delegate", "instructor_delegate", "grading_run")
@@ -289,8 +290,9 @@ def test_c32_token_never_appears_in_logs_or_audit(rubrica_db, mcp, monkeypatch, 
     assert raw not in stored and student not in stored
 
 
-def test_c32_token_never_reaches_a_models_context():
-    pytest.skip(
-        "needs a full agent workflow with FakeLLM recording (C3/C4, owner C); "
-        "search every recorder entry for the raw token once it exists"
-    )
+def test_c32_token_never_reaches_a_models_context(rubrica_db, monkeypatch):
+    with gradable_assignment(rubrica_db, monkeypatch, {"alice": "Synthetic answer."}) as grading:
+        grading.start()
+        raw = grading.handed_over[0]["token"]
+        prompts = [c.input_text() for c in grading.llm.recorder.calls]
+    assert prompts and not any(raw in p for p in prompts)

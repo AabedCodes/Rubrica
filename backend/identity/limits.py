@@ -1,6 +1,6 @@
-"""Fixed-window sign-in limits (E4, C27, T-28), kept in the web process's memory.
+"""Fixed-window limits (E4, E9; C10, C27; T-25, T-26, T-28), kept in the web process's memory.
 
-Attempts are counted before the password or code is checked and given back on success, so
+Sign-in attempts are counted before the password or code is checked and given back on success, so
 parallel guesses can't all slip in before the first failure is recorded. Counters reset when
 the web process restarts, and `web` must run as one process.
 """
@@ -8,6 +8,8 @@ the web process restarts, and `web` must run as one process.
 from collections.abc import Callable
 from threading import Lock
 from time import monotonic
+
+from backend.common import settings
 
 WINDOW_SECONDS = 15 * 60
 ACCOUNT_FAILURES = 5
@@ -48,3 +50,6 @@ class FixedWindow:
 passwords_by_account = FixedWindow(ACCOUNT_FAILURES)
 codes_by_account = FixedWindow(ACCOUNT_FAILURES)
 by_ip = FixedWindow(IP_FAILURES)
+
+messages_per_minute = FixedWindow(settings.AGENT_MESSAGES_PER_MINUTE, 60)
+messages_per_day = FixedWindow(settings.AGENT_MESSAGES_PER_DAY, 24 * 60 * 60)

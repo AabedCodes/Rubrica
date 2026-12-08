@@ -78,6 +78,7 @@ def _audit(db, member: Member, action: str, record_id: UUID, after: str, **summa
 
 @router.post("/courses/{course_id}/instructor-agent")
 def instructor_agent(body: TurnRequest, member: Instructor) -> dict[str, Any]:
+    agent_turns.check_rate(member, ACTOR)
     conversation_id = body.conversation_id or uuid4()
     key = (ACTOR, member.user.id, member.course_id, conversation_id)
 
@@ -96,11 +97,13 @@ def instructor_agent(body: TurnRequest, member: Instructor) -> dict[str, Any]:
             {"assignment_id": str(r.id), "title": r.title, "status": r.status} for r in rows
         ]
     result = agent_turns.ask(ACTOR, "instructor_delegate", member, body.message, key, assignments)
+    if result["outcome"] == "budget":
+        return answer({"text": agent_turns.BUDGET_REPLY, "sources": []})
     with session(ROLE, member.context()) as db:
         agent_turns.audit_model_calls(db, member, ACTOR, result["model_calls"])
     if result["outcome"] == "paused":
         return answer(None, "agents_paused")
-    if result["outcome"] == "error":
+    if result["outcome"] not in ("answered", "limit"):
         raise ApiError("internal")
     reply = result["text"] if result["outcome"] == "answered" else LIMIT_REPLY
     agent_turns.memory.add(key, body.message, reply)

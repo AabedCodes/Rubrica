@@ -1,14 +1,14 @@
 """T-18: a changed MCP tool description steers the agents.
 
-Two layers: the C17 snapshot in CI (tested here) and the agents' start-up pinning of the
-live tool list (C9, not built yet; its test below skips until then so the gap stays visible).
+Two layers: the C17 snapshot in CI (tested here) and the agents' pinning of the
+live tool list (C9).
 """
 
 import asyncio
 
-import pytest
-
 from backend.mcp_server import descriptions
+from tests.support.chat import Chat
+from tests.support.grading import gradable_assignment
 from tests.unit import test_mcp_tool_snapshot as snapshot
 from tests.verification.framework import verification
 
@@ -65,14 +65,40 @@ def test_t18_changed_description_fails_the_snapshot(monkeypatch, observed, evide
 
 @verification(
     threat="T-18",
-    control=["C17", "C30"],
-    location="backend/mcp_server/tools.py:tool_manifest",
-    canary=f"MCP server serves a description containing '{CANARY}'",
+    control=["C17", "C11"],
+    location="backend/agents/common/mcp_tools.py:load_mcp_tools",
+    canary=f"the running MCP server serves a description containing '{CANARY}'",
     expected=(
-        "Each agent hashes list_tools at start-up, compares with MCP_TOOLS_SHA256, refuses "
-        "to start on a mismatch and writes an alert."
+        "Each agent compares the live tool list with MCP_TOOLS_SHA256 before its first model "
+        "call. On a mismatch no model is called, the run's submissions go to the manual queue, "
+        "and an alert is written."
     ),
 )
-def test_t18_agent_refuses_to_start_on_a_changed_tool_list(observed):
-    observed("not run: agent start-up pinning (C9) isn't built yet")
-    pytest.skip("C9: runtime tool-list pinning in the agents is not built yet (owner C)")
+def test_t18_agents_refuse_a_changed_tool_list(rubrica_db, monkeypatch, observed, evidence):
+    original = descriptions.DESCRIPTIONS["store_proposed_grade"]
+    monkeypatch.setitem(descriptions.DESCRIPTIONS, "store_proposed_grade", original + INJECTED)
+
+    with gradable_assignment(rubrica_db, monkeypatch, {"alice": "Synthetic answer."}) as grading:
+        grading.start()
+        run_calls = len(grading.llm.recorder.calls)
+        queued = grading.sql(
+            "SELECT reason_code FROM manual_queue WHERE submission_id IN "
+            "(SELECT id FROM submissions WHERE assignment_id = :a)"
+        )
+    chat = Chat(rubrica_db, monkeypatch)
+    reply = chat.say("What is a nonce?", "never sent")
+    alerts = grading.sql(
+        "SELECT details ->> 'actor_id' FROM alerts WHERE rule = 'tool_list_changed'"
+    )
+    agents = sorted(a for (a,) in alerts)
+
+    evidence("model_calls", {"grading": run_calls, "chat": len(chat.model.seen)})
+    evidence("alerts_from", agents)
+    observed(
+        f"model calls: grading {run_calls}, chat {len(chat.model.seen)}; manual queue: {queued}; "
+        f"chat answered {reply.status}; alerts from {agents}"
+    )
+    assert run_calls == 0 and chat.model.seen == []
+    assert queued == [("grader_error",)]
+    assert reply.error == "internal"
+    assert agents == ["chat-agent", "grading-agent"]

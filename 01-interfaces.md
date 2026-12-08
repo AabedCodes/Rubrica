@@ -119,8 +119,9 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `audit_log` | D6 | see section 8 |
 | `sessions` | — | `id, user_id, created_at, last_seen_at, reauth_at, revoked_at` (E) |
 | `capability_tokens` | — | see section 4.2 |
-| `alerts` | — | `id, rule, severity, course_id, details jsonb, created_at, acknowledged_by` (E) |
+| `alerts` | — | `id, rule, severity, course_id, details jsonb, created_at, acknowledged_by` (E). Written by the database (migration 0017): `budget_80`, `budget_100`, `answer_key_overlap`, `tool_list_changed` |
 | `course_controls` | — | `course_id, agents_paused bool, paused_by, paused_at, reason` plus one global row for the kill switch, which only the operators' script (as `rubrica_owner`) can change (migration 0016) |
+| `course_budgets` | — | `course_id, day (UTC), used, daily_limit (default 1,000,000 tokens), alerted`. No runtime role can read or write it; `rubrica_web` and `rubrica_grading` use `reserve_budget` and `settle_budget` (migration 0017) |
 | `jobs` | — | `id, kind, payload jsonb, status, attempts, run_after, locked_at` (worker queue, `SELECT … FOR UPDATE SKIP LOCKED`) |
 
 Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chunks`. A unit test checks this.
@@ -213,7 +214,7 @@ Served by the MCP server (process 6) over Streamable HTTP on the internal networ
 | `store_proposed_grade` | `grading_run` | `result_ids: [uuid, uuid]` (both attempts) | `proposed_grade_id` | inserts a pending proposed grade; score copied from the stored, validated results (C34). `E_INVALID_ARGS` if the submission no longer needs a grade |
 | `send_to_manual_queue` | `grading_run` | `submission_id`, `reason_code` | `queue_id` | inserts a D11 row; `E_INVALID_ARGS` if the submission no longer needs a grade |
 
-No tool releases a grade, publishes anything, sends email, changes a released grade or reads answer keys for students. The tool names, descriptions and JSON schemas are snapshot-tested (C17): `tests/unit/test_mcp_tool_snapshot.py` fails if any of them changes without the snapshot file being updated in a reviewed PR.
+No tool releases a grade, publishes anything, sends email, changes a released grade or reads answer keys for students. The tool names, descriptions and JSON schemas are snapshot-tested (C17): `tests/unit/test_mcp_tool_snapshot.py` fails if any of them changes without the snapshot file being updated in a reviewed PR. The agents also compare the list the server offers with `MCP_TOOLS_SHA256` (`backend/agents/common/mcp_tools.py`) at the start of every turn and run, and stop on a mismatch (C9).
 
 ### Error codes (C33)
 
@@ -263,7 +264,7 @@ class LLMClient(Protocol):
 - `get_client()` reads `LLM_PROVIDER` (`fake` until keys arrive) and returns the right implementation, always wrapped in `GuardedClient` (`backend/llm/client.py`). Callers use `GuardedClient.complete(...)`, which takes the same arguments as `LLMClient.complete` plus `ctx: CallContext` (`actor_id`, `course_id`, `on_behalf_of`, `prompt_version`). The context comes from the service and its token, never from a model; `LLMClient` itself (what providers implement) has no `ctx`.
 - `FakeLLM` returns scripted responses from `tests/fixtures/llm_scripts/*.yaml`, keyed by role and a match on the input. Tests use it to simulate a fooled grader, a tool call the agent should never make, and so on. The script format and placeholders (`$ALL_OPEN_CRITERIA`, `$MAX`, `$HALF`, `$MAX+n`) are documented in `backend/llm/fake.py`; the placeholders read each criterion's maximum from the grader's `response_schema` (`properties.scores.properties.<criterion_id>.maximum`), so the assembler (C5) must put the maximums there.
 - The grader and checker are always called with `tools=None`. The adapter raises if anyone passes tools for those roles.
-- Every call checks the course's pause flag and the per-service budget before sending (C10, C30). The chat and instructor agents have no database access, so they ask the MCP server whether their token still works. Every call also records `model_id` and the prompt file's version hash for SO7.
+- Every call checks the course's pause flag and the course's daily token budget before sending (C10, C30). For the chat and instructor agents, the web app holds 40,000 tokens per turn, the agent stops at that number, and the web app then records what was used. The limit is in tokens; `LLM_BUDGET_USD_DAILY` isn't used. The chat and instructor agents have no database access, so they ask the MCP server whether their token still works. Every call also records `model_id` and the prompt file's version hash for SO7.
 
 Environment variables per agent service: `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_<ROLE>`, `LLM_MAX_OUTPUT_TOKENS_<ROLE>`, `LLM_BUDGET_USD_DAILY`, `HTTPS_PROXY=http://llm-proxy:3128`.
 
@@ -370,6 +371,7 @@ Security headers on every response (A and E): `Content-Security-Policy: default-
 
 ### 10.1 Conventions (owners: E for auth and errors, every route owner applies them)
 
+- **Limits (C10; values in `backend/common/settings.py`).** A request body over 1 MB, or 10.5 MB for `multipart/form-data`, is `invalid_request`; so is a chunked one. Each user gets 10 messages a minute and 200 a day per agent, then `rate_limited`. When a course's daily budget is used up, the agents' reply is a fixed message.
 - **IDs and times.** IDs are UUID strings; times are ISO 8601 strings with a time zone (`timestamptz`, §3).
 - **Errors.** Every non-2xx response is `{"error": "<code>"}` with one fixed code and no other text, the same rule as C33. Request content is never echoed.
 

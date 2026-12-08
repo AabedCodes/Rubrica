@@ -22,7 +22,7 @@ from sqlalchemy import insert, text
 
 from backend.agents.common.context import AgentContext
 from backend.agents.common.loop import LimitHit, run_loop
-from backend.agents.common.mcp_tools import TransportFactory, load_mcp_tools
+from backend.agents.common.mcp_tools import ToolListChanged, TransportFactory, load_mcp_tools
 from backend.agents.common.prompts import load_prompt
 from backend.agents.grading import config
 from backend.agents.grading.local_tools import GradeSubmission, GradingJob
@@ -45,6 +45,7 @@ QUEUE_REASON = {
     "time_limit": "step_limit",
     "budget_exceeded": "budget_exceeded",
     "paused": "paused",
+    "tool_list_changed": "grader_error",
 }
 
 
@@ -148,6 +149,8 @@ def run_grading(
         report.outcome = "paused"
     except BudgetExceeded:
         report.outcome = "budget_exceeded"
+    except ToolListChanged:
+        report.outcome = "tool_list_changed"  # its audit row raises an alert (0017)
     except Exception:
         report.outcome = "failed"
         raise

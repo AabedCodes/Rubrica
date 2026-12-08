@@ -5,15 +5,13 @@ own role and RLS context, chained by the 0008 trigger. Runtime roles can only ap
 the verifier (Python recomputation, not the database's hash function) names the first
 row that was changed or removed.
 
-The appeal routes (A/E4) and propose_grade_change (C7) aren't built yet, so the three
-steps are written here through audit.append() exactly as those services will write them.
-The full-flow test below skips until they exist.
+The three steps are written here through audit.append(), as the services write them.
+test_T02 runs the real appeal flow and checks its audit rows.
 """
 
 import json
 from uuid import uuid4
 
-import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
@@ -223,18 +221,3 @@ def test_t32_appeal_trail_is_complete_and_tampering_is_named(
     )
     assert cli_broken == 1 and str(rows["decision"]) in cli_broken_out
     assert cli_restored == 0
-
-
-@verification(
-    threat="T-32",
-    control=["C11"],
-    location="backend/common/audit.py:append",
-    canary="input: the real appeal flow through the web app and the instructor agent",
-    expected=(
-        "POST /appeals, the instructor agent's propose_grade_change and "
-        "POST /grade-change-proposals/{id}/decide each leave the audit row shown above."
-    ),
-)
-def test_t32_real_appeal_flow_leaves_the_same_trail(observed):
-    observed("not run: appeal routes (A, E4) and propose_grade_change (C7) aren't built yet")
-    pytest.skip("needs the appeal routes (A/E4) and propose_grade_change (C7)")

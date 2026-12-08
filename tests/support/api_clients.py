@@ -162,12 +162,13 @@ def _credentials(world, name: str) -> tuple[str, str]:
 
 
 def make_client(world, name: str | None = None, *, sign_in: bool = True, app=None) -> Client:
-    """A client with fresh sign-in limits. `name` is a user in the rubrica_db fixture;
+    """A client with fresh rate limits. `name` is a user in the rubrica_db fixture;
     sign_in=False only prepares that user's password and TOTP secret."""
     world._patch.setattr(sessions, "_secret", lambda: b"CANARY-T19-e4b2")
     world._patch.setattr(totp, "_fernet", lambda: _FERNET)
-    for window in (limits.passwords_by_account, limits.codes_by_account, limits.by_ip):
-        window._windows.clear()
+    for window in vars(limits).values():
+        if isinstance(window, limits.FixedWindow):
+            window._windows.clear()
     client = Client(world, app or create_app())
     if name is None:
         return client
