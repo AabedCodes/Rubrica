@@ -1,33 +1,42 @@
 # §6 Runtime monitoring and incident response (draft)
 
-Owner: E; C writes 6.3 (how agents stop). The brief asks for: what is logged (every tool call, at minimum), what triggers an alert, how the agent is stopped, and a one-page incident runbook. Status as of 22 Nov 2026: the design is fixed in `01-interfaces.md` §8 and in `docs/plan/E-platform-devsecops-engineer.md` E10/E11; the code lands in E6, E10 and E11.
+Owner: E; C writes 6.3 (how agents stop). The brief asks for: what is logged (every tool call, at minimum), what triggers an alert, how the agent is stopped, and a one-page incident runbook. Updated 8 Dec 2026. The audit log, pause, kill switch and four alerts are built. The rest of E11 (the monitor job and alert emails) isn't.
 
 ## 6.1 What is logged
 
-One `audit_log` row (D6) for every MCP tool call, every model call and every human decision (approve release, decide appeal, accept key, pause, kill switch). It is written by `backend/common/audit.py` **[E6]**. Columns are in `01-interfaces.md` §8.
+One `audit_log` row (D6) for every MCP tool call, every model call and every human decision (approve release, decide appeal, accept key, pause, kill switch). It is written by `backend/common/audit.py`. Columns are in `01-interfaces.md` §8.
 
 - **Free text is redacted.** Any string argument longer than 64 characters is replaced by `{len, sha256}`. That makes the log safe to show and keeps injected text from flowing back out through it.
 - **Append-only.** Every database role has `INSERT` only, and a trigger raises on `UPDATE` or `DELETE` (D1).
-- **Tamper-evident.** `hash = SHA-256(prev_hash ‖ canonical JSON)`. `scripts/verify_audit_chain.py` **[E11]** reports the first broken row; it runs nightly and in the T-32 test.
+- **Tamper-evident.** `hash = SHA-256(prev_hash ‖ canonical JSON)`. `scripts/verify_audit_chain.py` reports the first broken row; operators run it by hand, and the T-32 test runs it. The instructor's audit view also checks the chain each time it opens, with a database function.
 - `orchestrator_transcripts` keeps the planner's full context at every step. By design it contains no student text, which the T-04 test checks for the canary.
 
-TODO: a sample of real rows from the demo run (steps 4 to 6).
+Rows from a grading run in the running stack on 8 Dec (scripted model), oldest first:
+
+| Actor | Action | Decision | Summary |
+|---|---|---|---|
+| grading-agent | `tool:store_proposed_grade` | allowed | proposed grade ID |
+| grading-agent | `model_call` | allowed | role=orchestrator, 435 input tokens |
+| grading-agent | `grading_run_end` | allowed | steps=4, stored=1, queued=0 |
+| grading-agent | `revoke_tokens` | allowed | revoked=1 |
+| instructor | `approve_release` | allowed | after=released, total=3 |
+| instructor | `notify_release` | allowed | grade ID |
 
 ## 6.2 Alerts
 
-A `monitor` job runs every minute over new audit rows and writes to `alerts`. It also emails the ops address in Mailpit and shows a banner on the instructor's audit screen. **[E11]** Thresholds are starting values; record the final ones here.
+The database writes the built alerts in the same transaction as the event, and the instructor's audit view shows them. No email is sent. The other rules were planned for a monitor job that isn't built, so those events are only in the audit log.
 
-| Rule | Fires when | Threat |
-|---|---|---|
-| Denial spike | one agent gets more than N `E_SCOPE`, `E_AUTH` or `E_INVALID_ARGS` in 5 minutes | T-02, T-05 |
-| Answer-key overlap | any `answer_key_overlap` row | C23 |
-| Validator rejections | more than N% of a run's attempts rejected | T-04 |
-| Full-marks rate | more than N% of a run flagged `full_marks` | T-04, T-09 |
-| Fetcher blocked | any `non_public_address` block | T-08 |
-| Budget | 80% and 100% of a course's daily budget | T-25 |
-| Tool-list mismatch | an agent refused to start on the MCP hash check | T-18 |
-| Chain broken | `verify_audit_chain.py` fails | log tampering |
-| Pause or kill switch | any change | operator awareness |
+| Rule | Fires when | Threat | Built |
+|---|---|---|---|
+| Denial spike | one agent gets more than N `E_SCOPE`, `E_AUTH` or `E_INVALID_ARGS` in 5 minutes | T-02, T-05 | no |
+| Answer-key overlap | any `answer_key_overlap` row | T-01 | yes |
+| Validator rejections | more than N% of a run's attempts rejected | T-04 | no |
+| Full-marks rate | more than N% of a run flagged `full_marks` | T-04, T-09 | no |
+| Fetcher blocked | any `non_public_address` block | T-08 | no |
+| Budget | 80% and 100% of a course's daily budget | T-25 | yes (two alerts) |
+| Tool-list mismatch | an agent refused to start on the MCP hash check | T-18 | yes |
+| Chain broken | `verify_audit_chain.py` fails | log tampering | no (the audit view shows it) |
+| Pause or kill switch | any change | operator awareness | no |
 
 ## 6.3 Stopping an agent
 
@@ -56,4 +65,4 @@ Even with no alert firing, a misbehaving agent is boxed in by the deployment (se
 
 ## 6.5 Runbook
 
-[`docs/runbook.md`](../runbook.md), one page: detect, triage, contain, recover, communicate, after the incident. TODO: a timed tabletop run of it once E10 and E11 land, with the timings recorded here.
+[`docs/runbook.md`](../runbook.md), one page: detect, triage, contain, recover, communicate, after the incident. `TODO(E)`: a timed run of it.

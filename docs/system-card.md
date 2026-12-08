@@ -1,13 +1,8 @@
 # Rubrica system card
 
-**Status: draft (A10), 2026-11-27; statuses updated 2026-12-05 from `main` at `436885e`.** Owner: A. For engineers and operators; target length 2–4 pages (brief, Appendix B).
+**Status: 2026-12-08**, for the code on `main` plus branches `C/E9-limits-and-tests` and `B/D6-course-routes`. Owner: A. For engineers and operators.
 
-Every component and control below carries a status:
-- **Built:** merged on `main`.
-- **In review:** in an open pull request.
-- **Planned:** designed in [`01-interfaces.md`](../01-interfaces.md) and [`docs/plan/`](plan/README.md), not built yet.
-
-Nothing marked *planned* should be read as working today. Facts that must come from an owner are marked `TODO(<owner>)`; figures appear only once a script or test has produced them.
+Everything below is built unless it is marked **not built** or **partly working**. Facts that must come from an owner are marked `TODO(<owner>)`. No figure here comes from a real model.
 
 ---
 
@@ -20,28 +15,29 @@ Rubrica is an agent-assisted grading system for one university course setting.
   - Instructors create assignments, rubrics and answer keys, review and approve grades, and decide appeals.
   - Students submit work, see released grades and feedback, ask questions, and appeal.
 - **Deployment.** A local Docker Compose stack on a member's laptop (services and networks: [`01-interfaces.md`](../01-interfaces.md) §2). Synthetic data only. Email goes to Mailpit, never to a real mail server.
-- **State today.** The data layer, ingestion, retrieval, fetcher, platform and the front end's shell and walking-skeleton screens are built; the review screen is in review. Identity, the model adapter, the agents, the MCP server and the release service are planned. Python services run a placeholder entry point until their owners replace it.
+- **State today.** The whole workflow runs end to end: create, publish, submit, grade, approve, email, appeal. **A scripted model answers every model call**, because no provider keys were available. The instructor agent has an API but no chat screen.
 
 ## 2. Models and components
 
 | Component | Status | Detail |
 |---|---|---|
-| Embedding model `BAAI/bge-small-en-v1.5` | Built | Runs locally; revision pinned in [`aibom/models.lock`](../aibom/models.lock) (`5c38ec7c…`, MIT licence) |
-| Model provider and model snapshots for the orchestrator, grader, checker, chat and instructor roles | Planned | `TODO(C)`: provider chosen when keys arrive (R7). Until then all calls go to a scripted fake model |
-| Provider-neutral model adapter with `FakeLLM` (C1) | In review | PR #48: `backend/llm/`; every call goes through `GuardedClient` (role, pause, roster and budget checks, one audit record per call); no other module may import a provider SDK |
-| Database: PostgreSQL 18 with pgvector, schema, one role per service, row-level security (D1, C31) | Built | [`backend/db/`](../backend/db/README.md) |
-| Ingestion with an isolated parser (D4) | Built | `parser` service has `network_mode: none` and no credentials |
-| Course-scoped retrieval (D5), blog indexing (D7) | Built | [`backend/retrieval/`](../backend/retrieval/search.py), [`backend/ingestion/`](../backend/ingestion/README.md) |
-| Sandboxed citation fetcher (D8) | Built | [`backend/fetcher/`](../backend/fetcher/README.md), behind `web-proxy` |
-| React front end: shell, safe rendering, walking-skeleton screens (A1–A3) | Built | Merged in #14–#16; runs against a mock API until the backend routes exist |
-| React front end: review screen (A5); chat, appeals, blog and materials (A6); confirmations, manual queue, audit view and pause (A7) | Built (on mocks) | Merged in #17, #30, #23 and #24; run against the mock API until the backend routes exist |
-| Third-party packages | Built (process) | Every package passes [`scripts/admission_check.py`](../scripts/admission_check.py); `backend/uv.lock` is hash-locked; images and actions are pinned ([`scripts/check_pins.py`](../scripts/check_pins.py)). Versions: in the CycloneDX SBOM and AI-BOM (E8, merged #34), produced by `make sbom` (`build/sbom/rubrica.cdx.json`) and by CI's `images-sbom` job on every PR |
+| Embedding model `BAAI/bge-small-en-v1.5` | Built | Runs locally; revision and hashes pinned in [`aibom/models.lock`](../aibom/models.lock) (`5c38ec7c…`, MIT licence) |
+| Hosted model for the agents | Planned | **Not in use.** The adapter has only the scripted model; a real provider needs an adapter and a key (C10) |
+| Model adapter `backend/llm/` | Built, roster check partly working | Every call is checked for role, pause and budget, and audited. Roster check **partly working** (section 6) |
+| Agents `backend/agents/` | Built | Grading (orchestrator, isolated grader, evidence checker), student chat, instructor agent |
+| MCP server `backend/mcp_server/` | Built | The agents' only way to the data tools |
+| Web app `backend/app/` and React front end `frontend/` | Built | Sign-in, all course screens, safe rendering of model text |
+| Release service `backend/release/` | Built | The only service that can release grades, publish, or accept answer keys |
+| Ingestion, parser, retrieval | Built | The parser has no network and no credentials |
+| Citation fetcher `backend/fetcher/` | Built | Behind `web-proxy`; HTTPS only |
+| Database | Built | PostgreSQL 18 with pgvector, one role per service, row-level security |
+| Third-party packages | Built | Admission check, hash-locked lockfiles, pinned images and actions. Versions: CycloneDX SBOM from `make sbom` or CI |
 
 ## 3. Capabilities and authority
 
-### What each agent will be able to do (all planned)
+### What each agent can do
 
-From [`01-interfaces.md`](../01-interfaces.md) §5. **No agent is built yet.**
+From [`01-interfaces.md`](../01-interfaces.md) §5.
 
 | Agent | Acts for | Tools | Can change |
 |---|---|---|---|
@@ -50,26 +46,27 @@ From [`01-interfaces.md`](../01-interfaces.md) §5. **No agent is built yet.**
 | Chat agent (3) | one signed-in student | `search_course_material`, `get_my_feedback`, `open_appeal` | inserts an appeal for that student only |
 | Instructor agent (4) | one signed-in instructor | `get_assignment`, `list_appeals`, `draft_assignment`, `draft_answer_key`, `propose_grade_change` | inserts drafts and **pending** proposals only |
 
-By design, **no tool releases a grade, publishes anything, sends email, changes a released grade, or reads answer keys for students.** Agents are to receive short-lived capability tokens bound to the MCP server and one course, never a user's session (C21, C32; planned).
+**No tool releases a grade, publishes anything, sends email, changes a released grade, or reads answer keys for students.** Agents get short-lived tokens bound to the MCP server and one course, never a user's session (C21, C32).
 
 ### Actions that need human approval (R10)
 
-| Action | Who approves | Why the line is here | Status |
-|---|---|---|---|
-| Releasing grades | Instructor, after re-entering a TOTP code within 5 minutes (C28) | A released grade is what a student acts on, and the grader reads untrusted text, so its score is only a proposal | Screens built (A2, A5: #16, #17) on mocks; re-auth and release service planned (E4, D3) |
-| Publishing an assignment | Instructor, re-auth | Students see the rubric, whose maximums bound every score (C02) | Screen built (A2); route planned (D6) |
-| Accepting an answer key | Instructor, re-auth | The key decides objective marks (C20) and must never reach students (T-01) | Route proposed in #18; planned |
-| Deciding an appeal or grade-change proposal | Instructor, re-auth, on a screen showing database values (C25) | The appeal is written by the student and the rationale by an AI; neither may change a grade alone (T-02) | API built (C7, D3); screens on mocks (A7) |
-| Publishing uploaded course material | Instructor, after reading the extracted text (C04) | Approved material becomes searchable, so it is a path for injected text (T-03) | Planned (A6, D6) |
+| Action | Who approves | Why the line is here |
+|---|---|---|
+| Releasing grades | Instructor, after re-entering a TOTP code within 5 minutes (C28) | A released grade is what a student acts on, and the grader reads untrusted text, so its score is only a proposal |
+| Publishing an assignment | Instructor, re-auth | Students see the rubric, whose maximums bound every score (C02) |
+| Accepting an answer key | Instructor, re-auth | The key decides objective marks (C20) and must never reach students (T-01) |
+| Deciding an appeal or grade-change proposal | Instructor, re-auth, on a screen showing database values (C25) | The appeal is written by the student and the rationale by an AI; neither may change a grade alone (T-02) |
+| Publishing uploaded course material | Instructor, after reading the extracted text (C04) | Approved material becomes searchable, so it is a path for injected text (T-03) |
+| Grading a manual-queue item | Instructor, re-auth | It releases a grade |
 
 ## 4. Data
 
 - **Stored** in PostgreSQL inside the stack (tables in [`01-interfaces.md`](../01-interfaces.md) §3.1). Row-level security is enabled and forced on the course-scoped tables. Retention: `TODO(D)`.
-- **Read by agents (planned):**
+- **Read by agents:**
   - Submissions, by the grader only, wrapped as untrusted.
   - Course material and blog content, through retrieval. The grader never searches the blog (C24).
-  - Cited web pages, fetched by the sandboxed fetcher at addresses chosen by code, not a model (built; T-07, T-08).
-- **Sent to the model provider (planned):** prompts built from rubric, key, submission and material excerpts; chat messages; instructor-agent requests. The provider's retention and training use: `TODO(C)`, from R7.
+  - Cited web pages, fetched by the sandboxed fetcher at addresses chosen by code, not a model (T-07, T-08).
+- **Sent to the model provider, once there is one:** prompts built from rubric, key, submission and material excerpts; chat messages; instructor-agent requests. No provider is in use, so its retention terms aren't settled (R7).
 - **Seed data provenance:** [`docs/seed-data.md`](seed-data.md).
   - Faker names under `example.edu`, with a fixed seed.
   - Team-written course material.
@@ -92,42 +89,36 @@ By design, **no tool releases a grade, publishes anything, sends email, changes 
 
 | Limitation | What it means | Measured |
 |---|---|---|
-| A believable but wrong score inside the rubric's range (T-37, the accepted risk) | Range checks can't catch a plausible wrong score; human review is the control | BO2 agreement `TODO(A9)` from the blind sample (A4). The human grades come from A, who directed the synthetic essays, so the baseline isn't fully independent |
-| A grader fooled by hidden instructions (in-range part of T-04) | Isolation and the validator bound the damage but can't prevent a high in-range score | `TODO(B)`: T-04 pass fraction |
-| A paraphrased answer key in chat | The planned C23 check catches overlap, not paraphrase | `TODO(B/C)` |
-| Hidden text that extraction drops | The review screen shows what the grader read, not everything in the original file | not measured |
+| A believable but wrong score inside the rubric's range (T-37, accepted) | Human review is the control | Not measured |
+| A grader fooled by hidden instructions (T-04) | It can still give full marks; the grade stays pending and flagged | 5 of 5 fooled grades stayed pending (scripted model). How often a real model is fooled: not measured |
+| **Prompts aren't checked for names** (T-22, FINDING-C11-01, open) | A name typed in an answer or chat message would reach the provider. Don't use with real students until it's fixed | Shown by a test that is expected to fail |
+| A paraphrased answer key in chat | The reply check finds copies only. The chat agent has no access to keys | No key text reached the chat model |
+| Hidden text that extraction drops | The review screen shows what the grader read, not the whole file | Not measured |
+| Message and upload counters are in memory | A restart of `web` resets them; the daily budget is in the database | — |
 
 ## 7. Security controls summary
 
-| Defence | Where | Main threats | Status |
-|---|---|---|---|
-| Isolated networks; egress only through allow-listed proxies; non-root, read-only containers; images pinned by digest | `deploy/` (E2) | T-07, T-08, T-15 | Built |
-| Parser in a container with no network and no credentials | `parser` service (D4) | T-15 | Built |
-| Sandboxed fetcher: code-chosen URLs, scheme, port and address checks, size and redirect limits, behind `web-proxy` (C06) | `backend/fetcher/` (D8) | T-07, T-08 | Built |
-| One database role per service and row-level security (C31) | `backend/db/` (D1) | T-05, T-23 | Built |
-| `audit_log` table: every role may insert, none may update or delete | `backend/db/` (D1) | supports investigation (R9) | Built: table, insert-only grants, append-only trigger and the hash chain computed by a database trigger (D, migration 0008). In review: the audit library and chain verifier (E6, #49) |
-| Server-side Markdown filter that strips images and raw HTML (C07, layer 1) | `backend/sinks/text_policy.py` (D9) | T-09, T-10 | Built |
-| Release email with fixed text and no model-written content | `backend/sinks/grade_email.py` (D9) | T-11, T-33 | Built (template); release service planned (D3) |
-| Package admission check; pinned actions and images; hash-locked Python lockfile (C14) | `scripts/`, CI (E3, E7) | T-16, T-19 | Built |
-| Browser rendering of model text via `SafeMarkdown`; lint rule bans HTML sinks; CSP (C07, layers 2–3) | `frontend/` (A3), `01-interfaces.md` §10 | T-09, T-10 | Built (A3, #15); CSP header set by `web`, planned |
-| npm hardening: install scripts off, exact pins (C14) | `frontend/.npmrc` (A1) | T-16 | Built (A1, #14) |
-| Review screen showing the text the grader read, with invisible characters marked; flagged grades not bulk-approvable (C36) | `frontend/` (A2, A5) | T-04, T-37 | Built (A2, A5: #16, #17, #30); on mocks until the routes exist |
-| Dual-LLM isolation: the orchestrator never reads untrusted text; grader and checker have no tools (R8, C35) | `backend/agents/grading/` (C4, C5) | T-03, T-04 | Planned |
-| Output validator: schema, maximums, 0.5 steps, quotes checked, totals computed by code (C02) | grading agent (C5) | T-04, T-37 | Planned |
-| Objective criteria marked by code (C20) | grading agent (C5) | T-04 | Planned |
-| Capability tokens and scopes, fixed MCP error codes, `store_proposed_grade` takes result IDs (C21, C32–C34) | `backend/mcp_server/`, `backend/identity/` (C2, E5) | T-05 | In review (E5 tokens #50; MCP server with the three grading-run tools #51) |
-| Sign-in with TOTP for instructors; re-auth for approvals (C27, C28) | `backend/identity/` (E4) | T-02, T-05 | Planned (sign-in and re-auth screens built, A1) |
-| Course pause and global kill switch (C30) | `backend/app/routes/controls.py`, `scripts/kill_switch.py` (E10) | runaway or compromised agents | Built (E10), in review |
-| Alerts over the audit log (C11) | E11 | probing, key overlap, mass full marks | Planned |
-| SBOM and AI-BOM in CI (R11) | E8 | supply-chain response | Built (#34); image findings fixed and logged in `docs/remediation-log.md` (E12, #52) |
+Every control, location, test and result is in the [traceability matrix](matrix/traceability.csv). The main ones:
+
+| Defence | Main threats | Status |
+|---|---|---|
+| The grader reads student text and has no tools; the orchestrator has tools and never sees student text (R8, C18, C35) | T-03, T-04 | Built |
+| Code checks every score and marks objective answers (C02, C20); grades are stored by result ID (C34) | T-04, T-12 | Built |
+| Human approval with a fresh TOTP code, enforced by the release service (R10, C05, C28) | T-02, T-04, T-31 | Built |
+| Flagged grades are approved one at a time, next to the text the grader read (C36) | T-04, T-47 | Built |
+| Short-lived agent tokens, row-level security and one database role per service (C21, C31, C32) | T-05, T-19, T-23 | Built |
+| No key access for the chat agent, and a check on its replies (C03, C23) | T-01 | Built |
+| Model text shown without images or raw HTML; release emails without model text (C07, C08) | T-09, T-10, T-11 | Built |
+| Isolated parser; fetcher that blocks internal addresses (C06) | T-07, T-08, T-15 | Built |
+| Message, upload and token limits; course pause and kill switch (C10, C30) | T-25, T-26, T-45 | Built |
+| Pinned and scanned supply chain; pinned tool list (C14 to C17) | T-15 to T-18, T-36 | Built |
 
 ## 8. Monitoring and incident response
 
-Planned (E11, E14):
-- A monitor job over new audit rows that raises alerts, emails the ops address in Mailpit and shows a banner on the instructor's audit view.
-- A runbook covering pausing a course, the kill switch, rotating secrets and answering an advisory.
-
-Thresholds and the runbook link: `TODO(E)`.
+- Every tool call, model call and human decision is in the hash-chained audit log. Instructors see their course's rows in the audit view.
+- Four alerts appear there: course budget at 80% and 100%, answer-key text in a reply, and a changed tool list.
+- **Not built:** the monitor job, alert emails and the other alert rules (E11).
+- To stop the agents: an instructor pauses the course, or an operator runs `scripts/kill_switch.py`. Steps are in the [runbook](runbook.md).
 
 ## 9. Reporting issues
 
@@ -139,3 +130,4 @@ See [`docs/disclosure.md`](disclosure.md).
 |---|---|---|
 | 2026-11-27 | First draft, with built, in-review and planned status from `main` at `cfaa661` (after #14–#16 merged) | A |
 | 2026-12-05 | Statuses updated from `main` at `436885e`: A5–A7 screens, SBOM (E8), audit chain (D); C1, C2, E5, E6 in review | A |
+| 2026-12-08 | Rewritten for the finished build: agents, routes, limits, open T-22 finding. Written by Claude Code (Claude Opus 5.5); A to review | B |
