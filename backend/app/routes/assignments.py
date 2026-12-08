@@ -37,6 +37,7 @@ from backend.common import audit
 from backend.db.session import session
 from backend.identity.sessions import CurrentUser
 from backend.release.grades import proposed_scores
+from backend.sinks.text_policy import clean_model_text
 
 router = APIRouter()
 
@@ -252,6 +253,10 @@ async def submit(assignment_id: UUID, request: Request, user: SignedIn) -> dict[
         return await run_in_threadpool(_store, member, assignment_id, fields, pdf)
 
 
+def _clean(value: object) -> str | None:
+    return clean_model_text(value) if isinstance(value, str) else None
+
+
 def _grade(found: dict) -> dict[str, Any] | None:
     released = found["released"]
     if released is None:
@@ -266,7 +271,9 @@ def _grade(found: dict) -> dict[str, Any] | None:
         {
             **c,
             "score": float(scores.get(c["criterion_id"], 0)),
-            "feedback": feedback.get(c["criterion_id"]),
+            # C07 server half (T-09): model-written text loses images and raw HTML
+            # before it leaves the server; the browser's SafeMarkdown is the second layer.
+            "feedback": _clean(feedback.get(c["criterion_id"])),
         }
         for c in found["criteria"] or []
     ]
