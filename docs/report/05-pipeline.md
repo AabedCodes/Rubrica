@@ -17,12 +17,14 @@ Owner: E; every member contributes their tool row. The brief asks for: the CI se
 | `test` | any unit, authz or deterministic verification test fails (`LLM_PROVIDER=fake`) | done |
 | `pins` | an action isn't pinned to a 40-hex SHA; an image or `FROM` has no digest; a lockfile is missing | done |
 | `compose-smoke` | `make up` doesn't reach all-healthy; any egress or isolation check fails | done |
-| `deps` | OSV-Scanner, pip-audit or npm audit report a High or Critical finding not in `security/accepted-findings.yaml` | TODO (E8) |
-| `secrets` | gitleaks finds anything in the full history | TODO (E8) |
-| `models` | a pickle-based model file, a checksum mismatch or a ModelScan finding | TODO (E8) |
-| `admission` | a lockfile changes without admission output for each new package in the PR body | TODO (E8) |
-| `images` | Trivy finds a High or Critical issue with a fix available | TODO (E8) |
-| `sbom` | the CycloneDX generation or merge fails | TODO (E8) |
+| `deps` | Trivy or OSV-Scanner report a High or Critical finding not in `security/accepted-findings.toml` | done |
+| `secrets` | gitleaks finds anything in the full history | done |
+| `models` | a pickle-based model file, or a model lock without a fixed revision and hashes | done |
+| `admission` | a direct dependency is added or bumped without its admission output in the PR | done |
+| `images-sbom` | Trivy finds a High or Critical issue with a fix available | done |
+| `images-sbom` | the CycloneDX generation or merge fails | done |
+| `frontend` | front-end lint, types, tests, build or `npm audit` fail | done |
+| `db-tests` | a database, authorization or verification test fails, or a Critical or High threat has no passing test | done |
 
 Workflow hardening (C16): the top-level token has `permissions: contents: read`; checkout uses `persist-credentials: false`; `pull_request_target` is never used. The role-claim workflow has `issues: write` only and reads the comment text inside JavaScript, never in a shell.
 

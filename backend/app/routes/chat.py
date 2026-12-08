@@ -55,6 +55,7 @@ def chat(
 ) -> dict[str, Any]:
     if member.role != "student":
         raise ApiError("forbidden")
+    agent_turns.check_rate(member, ACTOR)
     conversation_id = body.conversation_id or uuid4()
     key = (ACTOR, member.user.id, member.course_id, conversation_id)
 
@@ -67,6 +68,8 @@ def chat(
         assignments = _assignments(db, member)
     result = agent_turns.ask(ACTOR, "student_delegate", member, body.message, key, assignments)
 
+    if result["outcome"] == "budget":
+        return answer({"text": agent_turns.BUDGET_REPLY, "sources": []})
     outcome = result["outcome"]  # "paused" if agents were paused meanwhile: no reply then
     reply = result["text"] if outcome == "answered" else LIMIT_REPLY
     with session(ROLE, member.context()) as db:
@@ -99,7 +102,7 @@ def chat(
             )
     if outcome == "paused":
         return answer(None, "agents_paused")
-    if outcome == "error":
+    if outcome not in ("answered", "limit"):
         raise ApiError("internal")
     if blocked:
         return answer(None, "answer_key_blocked")

@@ -54,7 +54,8 @@ def test_every_component_has_a_status() -> None:
         assert row[1].startswith(STATUSES), f"component without a status: {row[0]}"
 
 
-def test_no_agent_is_described_as_built() -> None:
-    # Guard for this draft: the agents and MCP server are planned, so the card must say so.
+def test_system_card_states_its_main_limits() -> None:
+    # Replace these once a real model is in use (C10) and T-22's finding is fixed.
     text = DOCS[0].read_text(encoding="utf-8")
-    assert "**No agent is built yet.**" in text
+    assert "**A scripted model answers every model call**" in text
+    assert "FINDING-C11-01, open" in text

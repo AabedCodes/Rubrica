@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -125,7 +126,7 @@ class AnswerKey(Identified, Base):
     version: Mapped[int] = mapped_column(server_default="1")
 
 
-class Material(Identified, Base):
+class Material(Identified, Created, Base):
     __tablename__ = "materials"
     __table_args__ = (
         CheckConstraint("source_kind IN ('instructor', 'third_party')", name="source_kind"),
@@ -456,6 +457,19 @@ class CourseControl(Identified, Base):
     paused_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     paused_at: Mapped[datetime | None]
     reason: Mapped[str | None]
+
+
+class CourseBudget(Base):
+    """Model tokens per course and UTC day; written only by the functions in 0017."""
+
+    __tablename__ = "course_budgets"
+    __table_args__ = (CheckConstraint("daily_limit > 0", name="positive_limit"),)
+
+    course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    used: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    daily_limit: Mapped[int] = mapped_column(BigInteger, server_default="1000000")
+    alerted: Mapped[int] = mapped_column(server_default="0")
 
 
 class Job(Identified, Base):

@@ -54,11 +54,15 @@ describe("A2 instructor: create, rubric, key, publish", () => {
     await user.click(within(key).getByRole("button", { name: "Save answer key" }));
     expect(await within(key).findByText("draft")).toBeTruthy();
 
-    // Publishing needs a fresh TOTP code: the re-auth modal opens, then the publish retries.
-    await user.click(screen.getByRole("button", { name: "Publish assignment" }));
+    // Accepting the key needs a fresh TOTP code: the re-auth modal opens, then the request retries.
+    await user.click(within(key).getByRole("button", { name: "Accept answer key" }));
     const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
     await user.type(within(dialog).getByLabelText("Authenticator code"), "123456");
     await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    expect(await within(key).findByText("approved")).toBeTruthy();
+    expect(within(key).queryByRole("button", { name: "Accept answer key" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Publish assignment" }));
     expect(await screen.findByText("Published")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save rubric" })).toBeNull(); // rubric is read-only once published
   });

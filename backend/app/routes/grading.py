@@ -62,6 +62,7 @@ def start_run(assignment_id: UUID, user: SignedIn) -> dict[str, Any]:
     member = grading_member(user, "assignment", assignment_id)
     with session(ROLE, member.context()) as db:
         paused = agent_turns.paused(db, member.course_id)
+        db.execute(text("SELECT public.queue_unreadable_files(:id)"), {"id": assignment_id})
         started = db.scalar(
             text("SELECT public.start_grading_run(:id, :paused)"),
             {"id": assignment_id, "paused": paused},

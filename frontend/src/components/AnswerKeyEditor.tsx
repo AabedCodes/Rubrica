@@ -26,20 +26,38 @@ export function AnswerKeyEditor({
   criteria,
   answerKey,
   onSave,
+  onAccept,
 }: {
   criteria: readonly Criterion[];
   answerKey: AnswerKey | null;
   onSave: (entries: AnswerKeyEntry[]) => Promise<AnswerKey>;
+  /** Re-auth (C28): the saved draft becomes the key grading uses. */
+  onAccept: () => Promise<AnswerKey>;
 }) {
   const [rows, setRows] = useState<KeyRow[]>(() => initialRows(criteria, answerKey));
   const [status, setStatus] = useState(answerKey?.status ?? null);
   const [errors, setErrors] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [edited, setEdited] = useState(false);
 
   if (criteria.length === 0) return <p className="muted">Save a rubric first; the key has one entry per criterion.</p>;
 
-  const update = (i: number, patch: Partial<KeyRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const update = (i: number, patch: Partial<KeyRow>) => {
+    setEdited(true);
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  };
+  const send = (request: Promise<AnswerKey>) => {
+    setSaveError(null);
+    setBusy(true);
+    request
+      .then((key) => {
+        setStatus(key.status);
+        setEdited(false);
+      })
+      .catch((err: unknown) => setSaveError(err))
+      .finally(() => setBusy(false));
+  };
 
   return (
     <form
@@ -53,17 +71,12 @@ export function AnswerKeyEditor({
           return;
         }
         setErrors([]);
-        setSaveError(null);
-        setBusy(true);
-        onSave(result.value)
-          .then((key) => setStatus(key.status))
-          .catch((err: unknown) => setSaveError(err))
-          .finally(() => setBusy(false));
+        send(onSave(result.value));
       }}
     >
       <p className="muted">
         Key status: <strong>{status ?? "not saved"}</strong>.{" "}
-        {status === "draft" && "Saved keys are drafts until accepted with re-authentication (route not defined in §10 yet)."}
+        {status === "draft" && "Grading uses the key only after you accept it with your authenticator code (C28)."}
       </p>
       {rows.map((row, i) => (
         <fieldset key={row.criterion.id} className="criterion-row">
@@ -115,7 +128,12 @@ export function AnswerKeyEditor({
       {saveError !== null && <ErrorNotice error={saveError} />}
       <button type="submit" disabled={busy}>
         Save answer key
-      </button>
+      </button>{" "}
+      {status === "draft" && (
+        <button type="button" disabled={busy || edited} onClick={() => send(onAccept())}>
+          Accept answer key
+        </button>
+      )}
     </form>
   );
 }

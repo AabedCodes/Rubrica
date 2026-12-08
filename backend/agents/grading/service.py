@@ -22,7 +22,7 @@ from backend.db.models import CapabilityToken, CourseControl
 from backend.db.session import SessionContext, session
 from backend.identity import tokens
 from backend.llm.client import get_client
-from backend.llm.errors import Paused
+from backend.llm.errors import BudgetExceeded, Paused
 from backend.llm.guards import ModelCallRecord
 
 log = logging.getLogger(__name__)
@@ -43,7 +43,8 @@ class RunRequest(BaseModel):
 
 
 class RunGuards:
-    """The pause flags (C30) and the audit log (§8) for one run's model calls. A revoked run
+    """The pause flags (C30), the course's daily token budget (C10) and the audit log (§8) for
+    one run's model calls. A revoked run
     token counts as paused, so a quick resume doesn't revive the run."""
 
     def __init__(self, job: GradingJob) -> None:
@@ -67,6 +68,22 @@ class RunGuards:
         known = None in flags and course_id in flags and live is not None
         if not known or any(flags.values()):  # fail closed
             raise Paused("agents are paused")
+
+    def reserve(self, _course_id: UUID | None, _role: str, max_output_tokens: int) -> int:
+        with session(ROLE, self._context) as db:
+            held = db.scalar(text("SELECT public.reserve_budget(:n)"), {"n": max_output_tokens})
+        if not held:
+            raise BudgetExceeded("budget exceeded")
+        return max_output_tokens
+
+    def settle(
+        self, _course_id: UUID | None, reserved: int, input_tokens: int, output_tokens: int
+    ) -> None:
+        with session(ROLE, self._context) as db:
+            db.execute(
+                text("SELECT public.settle_budget(:held, :spent)"),
+                {"held": reserved, "spent": input_tokens + output_tokens},
+            )
 
     def model_call(self, record: ModelCallRecord) -> None:
         with session(ROLE, self._context) as db:
@@ -95,7 +112,7 @@ def execute(job: GradingJob, token: str, **options) -> str:
     outcome = "failed"
     try:
         guards = RunGuards(job)
-        client = get_client(controls=guards, audit=guards)
+        client = get_client(controls=guards, budget=guards, audit=guards)
         outcome = run_grading(job, token, client=client, **options).outcome
     except Exception:
         log.exception("grading run %s failed", job.run_id)

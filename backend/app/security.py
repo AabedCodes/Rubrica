@@ -24,6 +24,7 @@ from fastapi import Depends, Request, Response
 from sqlalchemy import select
 
 from backend.app.errors import ApiError, error_response
+from backend.common import settings
 from backend.db.models import Enrollment
 from backend.db.session import SessionContext, session
 from backend.identity import sessions
@@ -79,11 +80,26 @@ def _csrf_ok(request: Request) -> bool:
     return bool(nonce) and hmac.compare_digest(csrf_token(request, nonce).encode(), sent.encode())
 
 
+def _too_large(request: Request) -> bool:
+    """C10, T-26: refuse by Content-Length, before anything reads the body. Browsers always
+    send it for a body; a chunked request has none and is refused."""
+    if request.method in SAFE_METHODS:
+        return False
+    if "transfer-encoding" in request.headers:
+        return True
+    upload = request.headers.get("content-type", "").startswith("multipart/form-data")
+    allowed = settings.MAX_UPLOAD_BODY_BYTES if upload else settings.MAX_BODY_BYTES
+    length = request.headers.get("content-length", "0")
+    return not length.isdecimal() or int(length) > allowed
+
+
 async def security_middleware(request: Request, call_next) -> Response:
     is_api = request.url.path.startswith("/api/")
     try:
         if is_api and request.method not in SAFE_METHODS and not _csrf_ok(request):
             response = error_response("csrf_invalid")
+        elif _too_large(request):
+            response = error_response("invalid_request")
         else:
             response = await call_next(request)
     except Exception as error:  # noqa: BLE001 (last resort: fixed code, no details)

@@ -11,20 +11,21 @@ from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 
 from backend.app import internal
 from backend.app.errors import ApiError
 from backend.app.security import ROLE, Member
-from backend.common import audit
+from backend.common import audit, settings
 from backend.db.models import CourseControl
 from backend.db.session import SessionContext, session
-from backend.identity import tokens
+from backend.identity import limits, tokens
 
 log = logging.getLogger("rubrica.web")
 
 MEMORY_SECONDS = 30 * 60
 MEMORY_MESSAGES = 12  # the last 6 exchanges
+BUDGET_REPLY = "This course's AI assistant has reached its limit for today. Try again tomorrow."
 # Each turn holds a worker thread while the model answers; the rest of the app needs some too.
 slots = BoundedSemaphore(8)
 
@@ -72,14 +73,58 @@ def paused(db, course_id: UUID) -> bool:
     return None not in flags or course_id not in flags or any(flags.values())  # fail closed
 
 
+def check_rate(member: Member, agent: str) -> None:
+    """C10, T-25: messages per user and agent. The first refusal in a window is audited; later
+    ones aren't, so a flood can't fill the audit log."""
+    key = f"{agent}:{member.user.id}"
+    for window in (limits.messages_per_minute, limits.messages_per_day):
+        count = window.take(key)
+        if count <= window.limit:
+            continue
+        if count == window.limit + 1:
+            with session(ROLE, member.context()) as db:
+                audit.append(
+                    db,
+                    actor_kind="user",
+                    actor_id=str(member.user.id),
+                    on_behalf_of=member.user.id,
+                    course_id=member.course_id,
+                    action="agent_message",
+                    decision="denied",
+                    args={"agent": agent},
+                    reason_code="rate_limited",
+                )
+        raise ApiError("rate_limited")
+
+
+def _reserve(member: Member) -> bool:
+    with session(ROLE, member.context()) as db:
+        return bool(
+            db.scalar(text("SELECT public.reserve_budget(:n)"), {"n": settings.TURN_TOKENS})
+        )
+
+
+def _settle(member: Member, calls: list[dict]) -> None:
+    """Not called when the agent fails to answer: its use is unknown, so the hold stays."""
+    spent = sum(c["input_tokens"] + c["output_tokens"] for c in calls)
+    with session(ROLE, member.context()) as db:
+        db.execute(
+            text("SELECT public.settle_budget(:held, :spent)"),
+            {"held": settings.TURN_TOKENS, "spent": spent},
+        )
+
+
 def ask(
     agent: str, kind: tokens.Kind, member: Member, message: str, key: Key, assignments: list[dict]
 ) -> dict:
-    """One turn of `agent` with a fresh delegate token for this user and course."""
+    """One turn of `agent` with a fresh delegate token for this user and course. The outcome
+    is "budget" when the course's tokens for today are used up (C10)."""
     course_id = member.course_id
     if not slots.acquire(blocking=False):
         raise ApiError("rate_limited")
     try:
+        if not _reserve(member):
+            return {"outcome": "budget", "text": None, "sources": [], "model_calls": []}
         with session(ROLE, SessionContext("system", course_id=course_id)) as db:
             token = tokens.mint(db, kind, course_id=course_id, subject_id=member.user.id)
         turn = {
@@ -89,8 +134,12 @@ def ask(
             "message": message,
             "history": memory.get(key),
             "assignments": assignments,
+            "token_budget": settings.TURN_TOKENS,
         }
         result = internal.ask_agent(agent, turn)
+        _settle(member, result["model_calls"])
+        if result["outcome"] == "tool_list_changed":
+            _audit_tool_list(member, agent)
         with session(ROLE, member.context()) as db:
             if paused(db, course_id):  # paused while the model was answering
                 result["outcome"] = "paused"
@@ -100,6 +149,21 @@ def ask(
         raise ApiError("internal") from None
     finally:
         slots.release()
+
+
+def _audit_tool_list(member: Member, agent: str) -> None:
+    """T-18. Migration 0017 turns this reason code into an alert."""
+    with session(ROLE, member.context()) as db:
+        audit.append(
+            db,
+            actor_kind="agent",
+            actor_id=agent,
+            on_behalf_of=member.user.id,
+            course_id=member.course_id,
+            action="list_tools",
+            decision="denied",
+            reason_code="tool_list_changed",
+        )
 
 
 def audit_model_calls(db, member: Member, agent: str, calls: list[dict]) -> None:

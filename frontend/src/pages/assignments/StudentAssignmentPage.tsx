@@ -60,7 +60,7 @@ export function StudentAssignmentPage({ assignmentId }: { assignmentId: string }
         </>
       )}
 
-      {open ? (
+      {mine?.grade ? null : open ? (
         <>
           <h2>{mine ? "Submit again" : "Your submission"}</h2>
           {mine && <p className="muted">A new submission replaces your current one.</p>}

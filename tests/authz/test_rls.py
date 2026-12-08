@@ -45,6 +45,7 @@ RLS_TABLES = [
     "chat_transcripts",
     "orchestrator_transcripts",
     "audit_log",
+    "course_budgets",
 ]
 
 

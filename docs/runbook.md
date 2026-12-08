@@ -1,6 +1,6 @@
 # Incident runbook: a misbehaving agent
 
-Owner: E (C co-owns agent stopping). One page, written to be followed under pressure. Items marked **[E10]**, **[E11]** etc. depend on tooling that task delivers. Until it lands, use the fallback given.
+Owner: E (C co-owns agent stopping). One page, written to be followed under pressure. Items marked **[E10]**, **[E11]** etc. depend on tooling that task delivers. Until it lands, use the fallback given. **On 8 Dec 2026 the monitor job and alert emails (E11) aren't built.** The audit view shows four alerts: budget at 80% and 100%, answer-key overlap and tool-list change. Check the audit rows yourself for the other signals.
 
 **Roles during an incident.** *Incident lead*: E, or whoever is on call. *Agent expert*: C. *Communications*: A. *Scribe*: anyone. Write a timestamped note of every action in the incident issue.
 
@@ -14,7 +14,7 @@ Owner: E (C co-owns agent stopping). One page, written to be followed under pres
 | Fetcher `non_public_address` block | same **[E11]** | SSRF attempt (T-08) |
 | Budget at 80% or 100% | same **[E9]** | flood or runaway loop (T-25) |
 | MCP tool-list hash mismatch | agent refuses to start **[C]** | tampered tool descriptions (T-18) |
-| `verify_audit_chain.py` fails | nightly job **[E11]** | log tampering |
+| `verify_audit_chain.py` fails | the audit view, or run it by hand | log tampering |
 | A person reports it | team chat, instructor, student, or a disclosure report | anything |
 
 ## 2. Triage (about 10 minutes)
@@ -40,7 +40,7 @@ Decide which **agent**, which **course** and which **run** are involved, and whe
 ## 4. Recover
 
 - Reject affected proposed grades. Re-run grading after the fix, or grade them by hand. Submissions that a pause or the kill switch moved to the manual queue must be graded by hand.
-- Run `python scripts/verify_audit_chain.py` **[E11]** and save the output. A broken chain means you treat the log as evidence of tampering.
+- Run `python scripts/verify_audit_chain.py` and save the output. A broken chain means you treat the log as evidence of tampering.
 - Fix, merge through a reviewed PR with green CI, redeploy, then resume: `POST /api/courses/{id}/resume` or `kill_switch.py off`.
 - Watch the alerts for one full grading run before declaring it closed.
 

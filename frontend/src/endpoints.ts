@@ -47,6 +47,8 @@ export function contentRoutes(api: ApiClient) {
     /** ASSUMED route. */
     getAnswerKey: (id: string) => api.get<AnswerKey>(`/assignments/${enc(id)}/answer-key`),
     putAnswerKey: (id: string, body: PutAnswerKeyRequest) => api.put<AnswerKey>(`/assignments/${enc(id)}/answer-key`, body),
+    /** Re-auth (C28). */
+    acceptAnswerKey: (id: string) => api.post<AnswerKey>(`/assignments/${enc(id)}/answer-key/accept`),
     /** Re-auth (C28): the client opens the modal on 401 reauth_required. */
     publish: (id: string) => api.post<Assignment>(`/assignments/${enc(id)}/publish`),
     submit: (id: string, form: FormData) => api.postForm<{ id: string }>(`/assignments/${enc(id)}/submissions`, form),
@@ -82,6 +84,7 @@ export function oversightRoutes(api: ApiClient) {
     /** ASSUMED route. */
     rejectDraft: (id: string) => api.post<Draft>(`/drafts/${enc(id)}/reject`),
     manualQueue: (courseId: string) => api.get<ManualQueueItem[]>(`/courses/${enc(courseId)}/manual-queue`),
+    /** Re-auth (C28). */
     resolve: (id: string, body: ResolveRequest) => api.post<ManualQueueItem>(`/manual-queue/${enc(id)}/resolve`, body),
     audit: (courseId: string) => api.get<AuditResponse>(`/courses/${enc(courseId)}/audit`),
     /** ASSUMED route. */

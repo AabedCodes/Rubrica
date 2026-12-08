@@ -1,17 +1,17 @@
 # §4 Supply-chain remediation (draft)
 
-Owner: E; D contributes the models and datasets parts. Status as of 22 Nov 2026: structure, controls already in place and the blast-radius table. Scan results, the remediation summary and the drill note are filled in by E8, E12 and E16. `TODO` marks every gap.
+Owner: E; D contributes the models and datasets parts. Updated 8 Dec 2026 from the remediation log and worklogs. `TODO` marks every gap.
 
 ## 4.1 What we depend on and how it is pinned
 
 | Component class | How it's pinned | Gate | Status |
 |---|---|---|---|
 | Python packages | `backend/uv.lock` (hashes), `uv sync --frozen` | CI `lint`/`test` fail on a stale lock | done |
-| npm packages | `frontend/package-lock.json`, `npm ci --ignore-scripts` | `pins` job requires the lockfile once `package.json` exists | waits on A's frontend |
+| npm packages | `frontend/package-lock.json`, `npm ci --ignore-scripts` | `pins` and `frontend` jobs | done |
 | Container images | `image: name@sha256:…` and `FROM …@sha256:…` | `scripts/check_pins.py` (CI `pins`) | done (python, node, uv, pgvector, squid, mailpit) |
 | CI actions | full commit SHA plus version comment | `check_pins.py` | done |
-| Embedding model `BAAI/bge-small-en-v1.5` | exact revision plus SHA-256 in `aibom/models.lock`, `.safetensors` only | `check_models.py` + ModelScan (E8) | done (revision `5c38ec7c…`, see 4.7) |
-| Hosted model | provider snapshot ID in the AI-BOM | review | TODO (no keys yet) |
+| Embedding model `BAAI/bge-small-en-v1.5` | exact revision plus SHA-256 in `aibom/models.lock`, `.safetensors` only | `check_models.py` (CI `models`) | done (revision `5c38ec7c…`, see 4.7) |
+| Hosted model | provider snapshot ID in the AI-BOM | review | no provider in use: no keys, so a scripted model answers |
 | Coding assistants | `CLAUDE.md`, `.claude/settings.json`, review gate | see §5 | done |
 
 ## 4.2 Package admission (C14, T-16)
@@ -25,17 +25,21 @@ Evidence so far:
 - `pytest 9.2.0`, `ruff 0.17.4` and their 5 transitive packages: PASS (output in PR #1).
 - Misspelled name `reqeusts`: FAIL, "does not exist … did you mean: requests?" (we constructed this by misspelling a real package, which E7 allows).
 - `ruff 0.17.6`, 3 days old at the time: we chose `0.17.4` because of the 14-day rule.
-- TODO: `pyotp` admitted in E4's PR; a real assistant-suggested nonexistent package, if one comes up.
+- The T-16 test checks an invented name and a misspelled one; both fail.
 
 ## 4.3 SBOM and AI-BOM
 
-TODO (E8): CycloneDX for the Python environment, the npm lockfile and each image, merged with `aibom/aibom.cdx.json`. It is generated in CI on every build and uploaded as an artifact; `make sbom` produces the same file locally. `scripts/am_i_affected.py` searches it.
+CycloneDX for the Python and npm lockfiles and each image, merged with `aibom/aibom.cdx.json`. CI's `images-sbom` job builds it and uploads it as an artifact; `make sbom` produces the same file locally. On 29 Nov it held 612 components. `scripts/am_i_affected.py` searches it.
 
 ## 4.4 Scan results and remediation log summary
 
-TODO (E12): OSV-Scanner, pip-audit, npm audit, Trivy and gitleaks on the first full build, with counts by severity and decision. Show one real fix with before-and-after scans.
+Trivy, OSV-Scanner, `npm audit` and gitleaks run in CI. [`docs/remediation-log.md`](../remediation-log.md) has 13 findings; the spreadsheet version is in [`docs/matrix/`](../matrix/rubrica-matrix.xlsx).
 
-Findings already found by our own pipeline (these go into `docs/remediation-log.md`):
+**Before and after:** mistune 3.1.3 had 8 High findings. Upgrading to 3.3.4 removed them. The Python lockfile went from 12 High to 4 ([before](../remediation/2026-11-29-mistune-before.json), [after](../remediation/2026-11-29-mistune-after.json)); the other 4 were in transformers, and the upgrade to 5.22.0 removed them.
+
+**Accepted until 9 Dec:** PYSEC-2026-139 in torch, which has no fix. It affects `.pt2` files, which we never load. `TODO(E)`: renew or close it, because CI fails once it expires.
+
+Two findings from our own pipeline:
 
 | Finding | Source | Severity | Decision | Change | Verification |
 |---|---|---|---|---|---|
@@ -67,7 +71,7 @@ All containers run as non-root with a read-only root filesystem, `cap_drop: [ALL
 
 ## 4.6 Advisory drill note
 
-TODO (E16): practice run by Wed 2 Dec, using the two-page format with exposure, blast radius, remediation, verification and communication, plus the time it took to answer question 1.
+Practice run on an invented torch advisory: [`practice-2026-11-30.md`](../advisory-drill/practice-2026-11-30.md). Finding out that we were affected, and where, took about 2 minutes. Only the `ingestion` image held the package, and it has no internet access and can't read submissions or grades. `TODO(E)`: the note for the course's own advisory.
 
 ## 4.7 Models and datasets
 
@@ -83,4 +87,4 @@ Text by D (Maha), from `docs/report/02-03-person-d.md`.
 
 At runtime, the untrusted sources are instructor uploads, third-party chapters, blog comments and cited web pages. They are listed in `aibom/aibom.cdx.json` so an advisory about a parser or a source can be traced to what it touches.
 
-**Hosted model.** TODO (C): provider and snapshot ID once keys arrive.
+**Hosted model.** None in use. There were no provider keys, so a scripted model answers every call.

@@ -2,24 +2,24 @@
 
 Owner: B. A running log, newest first, started 28 Nov 2026 (B7). It feeds report §1. Add a row the same day you notice something: a design change, a new threat, a re-rating with its evidence, or a gap a test found. Re-rate a threat only with a reason you can point to in code or a test result, and keep the M1 rating next to the new one.
 
-**M2 revision (6 Dec 2026, B7).** `threats.csv` now has five more columns: `m2_likelihood`, `m2_impact`, `m2_risk`, `m2_level` and `m2_evidence`. The M1 columns are unchanged. `scripts/check_coverage.py` still gates on the M1 `level`, so lowering a rating can't take a threat out of the gate. Evidence marked "branch …, not merged" counts only once that branch merges. If it doesn't, put the M1 rating back. Rerunning `scripts/export_threats.py` regenerates the CSV from the M1 report. It would drop T-38 onward and the `m2_*` columns, so don't rerun it on this file.
+**M2 revision (6 Dec 2026, B7).** `threats.csv` now has five more columns: `m2_likelihood`, `m2_impact`, `m2_risk`, `m2_level` and `m2_evidence`. The M1 columns are unchanged. `scripts/check_coverage.py` still gates on the M1 `level`, so lowering a rating can't take a threat out of the gate. **Updated 8 Dec** from the verification run on branch `B/B9-matrix-and-report`, which includes E9 and D6. Claude Code proposed the new ratings; B confirms them. Rerunning `scripts/export_threats.py` regenerates the CSV from the M1 report. It would drop T-38 onward and the `m2_*` columns, so don't rerun it on this file.
 
 ## Re-rating summary (M1 → M2)
 
 | Level | M1 | M2 |
 |---|---|---|
-| Critical | 7 | 4 |
-| High | 23 (22 + T-38) | 10 |
-| Medium | 18 (8 + T-39 to T-48) | 28 |
-| Low | 0 | 6 |
+| Critical | 7 | 1 |
+| High | 23 (22 + T-38) | 7 |
+| Medium | 18 (8 + T-39 to T-48) | 32 |
+| Low | 0 | 8 |
 
-Every lowered rating changes likelihood only, except T-15, where impact drops because the parser has nothing to steal. Each row's reason is in `m2_evidence`. Rows left unchanged say which component is still unbuilt: C6 chat, C7 instructor agent, C8 checker, E4 login and E9 limits.
+Every lowered rating changes likelihood only, except T-15 (the parser has nothing to steal) and T-21 (a wrong verdict changes no score), where impact drops. Each row's reason is in `m2_evidence`. T-04 stays Critical until it's measured on a real model.
 
 ## Gaps found by tests
 
 | Date | ID | What | Found by | Affects | Owner | Status |
 |---|---|---|---|---|---|---|
-| 2026-12-05 | FINDING-C11-01 | The minimiser (C02) works when it's given the roster. However, the model client the services actually build passes an empty roster, so student names in a submission reach the provider (TB-9). | `tests/verification/test_T22_data_minimisation.py` (strict xfail; branch `C/C11-T22-minimisation`, not merged) | T-22 (C02) | C, D | open; needs an issue once the branch merges |
+| 2026-12-05 | FINDING-C11-01 | The C12 minimiser works, but `get_client()` builds it with `empty_roster`, so in the shipped configuration no prompt is checked: a roster email reaches the model. A real loader can't be wired in yet because the agent DB roles (`rubrica_grading`, `rubrica_chat`) have no SELECT on `users` (0003: only `rubrica_web`, system context). Proposed: a narrow read-only SECURITY DEFINER function returning the roster strings for the caller's RLS course | `tests/verification/test_T22_data_minimisation.py` (1 strict-xfail test) | T-22 (C12) | C (loader), D (function in D1) | open |
 | 2026-11-28 | FINDING-B4-01 | `rubrica_mcp` RLS policies limit rows to the token's course (`course_id = rubrica.course_id`) but don't check that the user is **enrolled** in that course. With a token naming the wrong course, an instructor of course 1 can read course 2's submissions and proposed grades; a student can read course 2's published assignments. The `_member()` helper in migration 0003 exists but isn't used for these policies. Token minting is then the only check, which goes against C31's "re-check rights at the resource" | `tests/authz/test_rls.py` (2 strict-xfail tests) | T-05, T-23 (C31, C21); widens the blast radius of any E5 minting bug | D | **fixed 1 Dec** (PR #40, migration 0007: restrictive `mcp_delegate_membership` policy); the 2 tests now pass as ordinary guards |
 | 2026-11-28 | FINDING-E-CI-01 | D1's 13 database tests and every RLS check skipped in CI (no PostgreSQL in CI), so C31 had no CI evidence | B4 review | C31 evidence (§3) | B, E | fixed: `db-tests` job (PostgreSQL service container) |
 | 2026-11-27 | FINDING-E-CI-02 | Frontend tests, lint and build never ran in CI | review of PR #17 | C07, C14 evidence | E | fixed in PR #22 (`frontend` job) |
@@ -27,17 +27,17 @@ Every lowered rating changes likelihood only, except T-15, where impact drops be
 
 ## Design changes since M1 (from `docs/plan/README.md` §1)
 
-"Status" is what exists on `main` on 6 Dec 2026. Work that is only on a branch is named with that branch.
+"Status" was updated on 8 Dec 2026.
 
 | Change | Why | Threats affected | Where | Status |
 |---|---|---|---|---|
 | C31: RLS plus one DB role per service | MCP server's role could read every course; re-check rights at the resource | T-05, T-23 | `backend/db/migrations/versions/0002_roles.py`, `0003_row_security.py`, `0007` | built |
-| C32: agent tokens bound to the MCP server, short-lived, never forwarded, revoked at logout/run end | M1 never fixed token rules | T-05, T-21 | `backend/identity/tokens.py` (E5, PR #50) | built; scope suite on `B/B5-token-scope` |
-| C33: MCP returns fixed error codes, never echoes request text | error text is an injection channel back into a model | T-02, T-03 | `backend/mcp_server/` (C2) | PR #51, not merged |
-| C34: `store_proposed_grade` takes a checked result ID, never a score | the orchestrator could otherwise store any in-range score | T-04, T-12 | C2 | PR #51, not merged |
-| C35: course-material search for grading moves into the context assembler; orchestrator never sees excerpts | planner–executor rule: planner never reads untrusted text; closes part of T-03 | T-03, T-04 | `backend/agents/grading/assembler.py` (C4) | branch `C/C4-grading-skeleton` |
+| C32: agent tokens bound to the MCP server, short-lived, never forwarded, revoked at logout/run end | M1 never fixed token rules | T-05, T-21 | `backend/identity/tokens.py` (E5, PR #50) | built |
+| C33: MCP returns fixed error codes, never echoes request text | error text is an injection channel back into a model | T-02, T-03 | `backend/mcp_server/` (C2) | built (#51) |
+| C34: `store_proposed_grade` takes a checked result ID, never a score | the orchestrator could otherwise store any in-range score | T-04, T-12 | C2 | built (#51) |
+| C35: course-material search for grading moves into the context assembler; orchestrator never sees excerpts | planner–executor rule: planner never reads untrusted text; closes part of T-03 | T-03, T-04 | `backend/agents/grading/assembler.py` (C4) | built |
 | C36: review screen shows exactly the text the grader read, flags full marks/outliers/disagreement | hidden text visible; fights confirmation fatigue | T-04, T-37, T-47 | `frontend/src/pages/assignments/ReviewDetailPage.tsx` (PR #17) | built |
-| C37: instructor agent gets `list_appeals`; audit and manual-queue screens | closes M1 gaps (no tool fetched appeals; D6, D11 never read) | T-02, T-32 | C, A (PR #54 audit trail) | audit screen built; `list_appeals` in PR #51 |
+| C37: instructor agent gets `list_appeals`; audit and manual-queue screens | closes M1 gaps (no tool fetched appeals; D6, D11 never read) | T-02, T-32 | C, A (PR #54 audit trail) | built |
 | `grade_submission` is a local tool in the grading agent; the citation check runs in code inside it (C8) | matches the Level 1 diagram; fixes M1 report §2.2; no model can skip the citation check | — | `backend/agents/grading/local_tools.py`, `citations.py` | built (#72) |
 | Cited URLs extracted by code, not by the grader | no model decides which address the fetcher visits | T-07, T-08 (shrinks) | `backend/fetcher/url_policy.py` (D8) | built |
 | Release email carries no model-written text | removes injected-link and header paths by design | T-11, T-33 (shrinks) | `backend/sinks/grade_email.py` (D3) | built |
@@ -71,8 +71,8 @@ Each comes from the Week 7–13 lectures, checked against our build. The lecture
 | T-42 | Secret leaks through container env, logs or agent transcripts | I | TB-9, TB-12 | 2×4=8 | Medium | W11L2 defence 4; W11L1 threat 1 | partly: `tests/authz/test_tokens.py` (no token in logs) | E |
 | T-43 | Misconfigured egress lets an agent or service reach the internet | I | TB-9, TB-10 | 2×5=10 | Medium | W11L1 threat 1 | `scripts/egress_smoke.sh` (CI `compose-smoke`) | E |
 | T-44 | One course's grading run starves another's in the job queue | D | TB-1, TB-14 | 3×3=9 | Medium | W9L1 LLM06; W11L1 threat 6 | none; needs per-course queue limits | D |
-| T-45 | Crafted input drives the agent loop to run up cost | D | TB-3, TB-9 | 3×3=9 | Medium | W9L1 loop amplification, denial of wallet; W11L1 threat 6 | `tests/unit/test_agent_loop.py`, `test_grading_run.py` (branches `C/C3`, `C/C4`); budget caps wait for E9 | C |
-| T-46 | Long chat pushes the system prompt out of effective context | T | TB-4 | 3×3=9 | Medium | W8L2 context expansion | none; chat agent (C6) not built | C |
+| T-45 | Crafted input drives the agent loop to run up cost | D | TB-3, TB-9 | 2×3=6 | Medium | W9L1 loop amplification, denial of wallet; W11L1 threat 6 | `tests/unit/test_agent_loop.py`, `test_grading_run.py` ; budget cap in `test_T25_chat_flood.py` | C |
+| T-46 | Long chat pushes the system prompt out of effective context | T | TB-4 | 3×3=9 | Medium | W8L2 context expansion | none; the agent gets only recent messages | C |
 | T-47 | Instructor approves fooled grades without reading them | T | TB-2 | 3×3=9 | Medium | W11L1 (approval is a mitigation, not a boundary); W8L2 | none; C36 flags exist, BO2 measures agreement | A |
 | T-48 | MCP server attacked as an ordinary web service (no token, DNS rebinding) | S | TB-8 | 2×4=8 | Medium | W9L1 case study 3 | C2 401 and allowed-host tests (PR #51) | C |
 
@@ -80,7 +80,7 @@ Each comes from the Week 7–13 lectures, checked against our build. The lecture
 
 | Candidate | Lecture | Why not a new row |
 |---|---|---|
-| Persistent memory poisoning | W8L2 | No agent keeps memory between runs, and chat transcripts aren't replayed into later sessions. Check again when C6 decides how chat history is stored. |
+| Persistent memory poisoning | W8L2 | No agent keeps memory between runs, and stored chat transcripts are never fed back into a model. Recent messages are kept in the web app's memory for the same conversation only. |
 | MCP rug pull (tool description changes after approval) | W9L1 | We run our own MCP server and install no third-party one in production, so this is T-18. The coding-assistant version is T-40. |
 | Chained tool exploitation (read tool output feeds a send tool) | W8L2 | No agent has an outbound tool. Email and exports are written by code, not the model (T-11, C08). |
 | Wrong-course token honoured by the database | — | FINDING-B4-01, fixed in PR #40. Used as evidence for T-05 and T-23, not as a new threat. |

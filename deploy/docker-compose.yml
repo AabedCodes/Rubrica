@@ -63,6 +63,8 @@ services:
       - token_pepper
       - session_secret
       - totp_encryption_key
+    tmpfs:
+      - /tmp:size=64m,mode=1777   # uploads being received (backend/common/settings.py)
     volumes:
       - uploads:/data/uploads
     depends_on:
