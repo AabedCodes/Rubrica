@@ -31,6 +31,7 @@ CANARIES ?= 0
 
 seed: ## Load synthetic demo data; set CANARIES=1 for security fixtures
 	$(COMPOSE) run --rm -T -e CANARIES=$(CANARIES) migrate python -m seed.generate
+	$(COMPOSE) run --rm -T --no-deps -e CANARIES=$(CANARIES) ingestion python -m seed.index
 
 totp: ## Create TOTP keys for demo instructors, shown once; EMAIL=<address> replaces one
 	$(COMPOSE) run --rm -T migrate python -m backend.identity.setup_totp $(EMAIL)
