@@ -29,8 +29,16 @@ Lesson: `TODO(A)`, in your own words. Candidates from the worklogs:
 ### C: Agent and LLM engineer
 `TODO(C)`
 
-### D: Data and retrieval engineer
-`TODO(D)`
+### D: Data and retrieval engineer (@mahashakshuki)
+
+Built:
+1. **Database and access control:** schema, six per-service roles and forced row-level security on every course and student table, with an insert-only audit log (D1, C31).
+2. **Retrieval:** chunking, the pinned BGE embedding model with checksum verification, and separate chat and grading searches so blog comments never reach the grader (D4, D5, D7; C03, C15, C24).
+3. **Ingestion and fetcher:** upload limits, scanned-PDF rejection, the isolated parser hand-off, and an SSRF-safe citation fetcher that checks every address and redirect before connecting (D4, D8; C06, C10).
+4. **Release service and sinks:** grade release with audited score changes, appeal decisions, manual grades, answer-key acceptance, the fixed-template email and the formula-safe CSV export (D3, D9; C05, C08, C09; #58, #69).
+5. **Data and evidence:** the synthetic seed with canaries, the 12 BO2 essays as submissions, search indexing of the seeded content, 13 deterministic verification tests and the §2–§4 rows (D2, D10, D11; #46, #59, #77).
+
+Lesson: Pinning and checksumming the embedding model turned a supply-chain risk into a startup check (C15, T-36). At first the embedding model felt like "just a file we download", but it decides which course material the grader and the chat agent see. A swapped or tampered model could change retrieval without any code change, and nothing would look wrong. We pin it to one exact revision, bake the files into the image, allow only `safetensors` (no pickle files that can run code), and check every file's SHA-256 against `aibom/models.lock` before loading. Now a changed model is not a silent risk but a service that refuses to start: T-36 changes one byte and the loader stops. The same check paid off when we upgraded Transformers to version 5. The model hashes didn't change, and the six test vectors were identical (cosine 1.0), so we could prove the upgrade didn't change retrieval. Next time I would add the hash check on day one for every model and data file, not only the embedding model.
 
 ### E: Platform and DevSecOps engineer
 `TODO(E)`
@@ -53,7 +61,7 @@ Generated from GitHub on 5 Dec (`gh pr list --state all`, 44 PRs), never from me
 | A | merged: #14–#21, #23–#25, #30–#32, #39; open: #44, #53; closed: #45 (landed through #52) | 9: #22, #28, #43, #47–#52 | A1–A10 (12 entries), X: §10 proposals, role claim, cross-spawn | §7, §8, §9 drafts |
 | B | open: #47, #49, #50, plus C's #48 and #51 (opened from B's account on the shared B/C machine) | none recorded on GitHub yet | B1, B4, B8 | `TODO(B)` |
 | C | C1 (#48) and C2 (#51), opened from B's account; commits are C's | none recorded on GitHub yet | none on `main` yet (C1 in #48, C2 in #51) | `TODO(C)` |
-| D | merged: #10–#13, #40–#42; open: #46 | 8: #7–#9, #27, #33–#35, #38 | D1, D3–D8 (11 entries; D10 in #46) | `TODO(D)` |
+| D | merged: #10–#13, #40–#42, #46, #58, #59, #69 (landed through #72); open: #77 | 8 before 5 Dec (#7–#9, #27, #33–#35, #38), plus #68 (approved), #64 and #75 (comments) | D1–D8, D10, D11 (16 entries; one in #77) | §2 and §3 rows for C03–C10, C15, C24, C31; §4 model and dataset text; Q&A answers |
 | E | merged: #1, #7–#9, #22, #27, #28, #33–#35, #38, #43, #52 | 22, including every A PR | E1, E2, E3, E7, E8, E12, E14; X: role claims, worklog convention, handover, CI unblock | §4, §5, §6 drafts |
 
 AI assistance is disclosed per PR (template) and per worklog entry. `TODO(E)`: summarise it from the SC-51 tool table in `docs/ai-assisted-development.md` (#8).
