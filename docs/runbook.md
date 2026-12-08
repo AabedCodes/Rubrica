@@ -21,7 +21,7 @@ Owner: E (C co-owns agent stopping). One page, written to be followed under pres
 
 Decide which **agent**, which **course** and which **run** are involved, and whether data was changed or only attempted.
 
-- One agent: `GET /api/courses/{id}/audit?actor_id=grading-agent` **[audit route]**. Fallback: `make up`, then `docker compose -f deploy/docker-compose.yml exec db psql -U rubrica_owner -d rubrica -c "SELECT ts, action, decision, reason_code, result_summary FROM audit_log WHERE actor_id = 'grading-agent' ORDER BY id DESC LIMIT 100"`
+- One agent: `GET /api/courses/{id}/audit?actor_id=grading-agent` **[audit route]**. Fallback: `make up`, then `docker compose -f deploy/docker-compose.yml exec db psql -U rubrica_owner -d rubrica -c "SELECT ts, action, decision, reason_code, result_summary FROM audit_log WHERE actor_id = 'grading-agent' ORDER BY ts DESC LIMIT 100"`
 - One run: filter `on_behalf_of = '<run_id>'`. Read `orchestrator_transcripts` for that `run_id` to see what the planner saw.
 - What changed: look for `decision = 'allowed'` rows with a side effect (`store_proposed_grade`, `open_appeal`, `draft_*`, `propose_grade_change`). Released grades need a human approval row (`approve_release`), so check whether one exists.
 - Severity: **SEV1** means a grade was released, data from another course or student left its boundary, or a credential leaked. **SEV2** means a side effect was written but not released. **SEV3** means attempts only, all denied.
@@ -40,7 +40,7 @@ Decide which **agent**, which **course** and which **run** are involved, and whe
 ## 4. Recover
 
 - Reject affected proposed grades. Re-run grading after the fix, or grade them by hand. Submissions that a pause or the kill switch moved to the manual queue must be graded by hand.
-- Run `python scripts/verify_audit_chain.py` and save the output. A broken chain means you treat the log as evidence of tampering.
+- Check the audit chain and save the output. The audit view shows it. For every course, run `docker compose -f deploy/docker-compose.yml run --rm -T migrate python -c "from backend.common.audit import verify_chain; from backend.db.session import OWNER_ROLE, _create_engine; print(verify_chain(_create_engine(OWNER_ROLE, 'db_owner_password').connect()).as_dict())"` (the database has no published port, so `verify_audit_chain.py` can't reach it from a laptop). A broken chain means you treat the log as evidence of tampering.
 - Fix, merge through a reviewed PR with green CI, redeploy, then resume: `POST /api/courses/{id}/resume` or `kill_switch.py off`.
 - Watch the alerts for one full grading run before declaring it closed.
 

@@ -40,8 +40,16 @@ Built:
 
 Lesson: Pinning and checksumming the embedding model turned a supply-chain risk into a startup check (C15, T-36). At first the embedding model felt like "just a file we download", but it decides which course material the grader and the chat agent see. A swapped or tampered model could change retrieval without any code change, and nothing would look wrong. We pin it to one exact revision, bake the files into the image, allow only `safetensors` (no pickle files that can run code), and check every file's SHA-256 against `aibom/models.lock` before loading. Now a changed model is not a silent risk but a service that refuses to start: T-36 changes one byte and the loader stops. The same check paid off when we upgraded Transformers to version 5. The model hashes didn't change, and the six test vectors were identical (cosine 1.0), so we could prove the upgrade didn't change retrieval. Next time I would add the hash check on day one for every model and data file, not only the embedding model.
 
-### E: Platform and DevSecOps engineer
-`TODO(E)`
+### E: Platform and DevSecOps engineer (@AabedCodes)
+
+Built:
+1. **Local deployment:** one command starts every service in its own locked-down container, with controlled internet access (E2, E3; C16).
+2. **CI and branch protection:** 12 required checks and one approval before anything reaches `main` (E1, E8).
+3. **Supply-chain checks:** the package admission check, vulnerability and secret scans, and the software and AI inventory (E7, E8; C14).
+4. **Fixing findings:** mistune, the container images and torch, all in the remediation log (E12).
+5. **AI-assistant rules and incident response:** the assistant policy, the incident runbook and its timed run (E14).
+
+Lesson: You can't rely on AI for everything. You must check things yourself, especially when it comes to security. One example is the torch vulnerability: after we upgraded, the scanners stopped reporting it, but checking torch's code showed that the risky part was still there. We were safe only because we never load that type of file.
 
 ## 9.2 Team lessons
 
@@ -64,4 +72,4 @@ Generated from GitHub on 5 Dec (`gh pr list --state all`, 44 PRs), never from me
 | D | merged: #10–#13, #40–#42, #46, #58, #59, #69 (landed through #72); open: #77 | 8 before 5 Dec (#7–#9, #27, #33–#35, #38), plus #68 (approved), #64 and #75 (comments) | D1–D8, D10, D11 (16 entries; one in #77) | §2 and §3 rows for C03–C10, C15, C24, C31; §4 model and dataset text; Q&A answers |
 | E | merged: #1, #7–#9, #22, #27, #28, #33–#35, #38, #43, #52 | 22, including every A PR | E1, E2, E3, E7, E8, E12, E14; X: role claims, worklog convention, handover, CI unblock | §4, §5, §6 drafts |
 
-AI assistance is disclosed per PR (template) and per worklog entry. `TODO(E)`: summarise it from the SC-51 tool table in `docs/ai-assisted-development.md` (#8).
+AI assistance is disclosed per PR (template) and per worklog entry. In short, AI assistants (Claude, and Codex for some of D's early work) helped with all 84 worklog entries and wrote most of the code and documents; §5.3 has the details.

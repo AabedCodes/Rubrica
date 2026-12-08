@@ -76,7 +76,7 @@ The T-32 test follows an appeal through its audit rows, then changes and deletes
 ## 7.3 Disclosure statement
 
 The disclosure statement is `docs/disclosure.md` (A10, merged in #19). It covers:
-- where to report: the repository's private vulnerability reporting, which is **not enabled yet** (`TODO(repo admin)`);
+- where to report: the repository's private vulnerability reporting, enabled on 9 Dec;
 - what to include;
 - best-effort commitments (acknowledgement time `TODO(team)`);
 - what we ask of reporters (synthetic data, canaries only, no testing of other teams).

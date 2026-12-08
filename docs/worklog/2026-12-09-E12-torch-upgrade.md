@@ -36,4 +36,3 @@ None.
 ## Open items
 
 - **§8 residual:** the advisory's `.pt2` loading code is still in torch. 2.14.1, 2.15.0 and upstream `main` still fall back to `torch.load(..., weights_only=False)` in `_export/serde/serialize.py`, and the proposed fix (pytorch PR 176791) was closed unmerged. The scanners are quiet because the advisory's affected range ends at 2.10.0. What protects Rubrica is that it never loads `.pt2` files: only hash-checked `.safetensors` (`backend/retrieval/embedding.py`).
-- `docs/matrix/rubrica-matrix.xlsx` still shows torch 2.10.0 and 13 remediation rows; rebuild it with `make verify`, then `python scripts/build_matrix.py`.
