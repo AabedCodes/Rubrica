@@ -53,7 +53,13 @@ export function InstructorAssignmentPage({ courseId, assignmentId }: { courseId:
 
       <h2>Answer key</h2>
       <p className="muted">Never shown to students (T-01). Objective criteria are marked by code against it (C20).</p>
-      <AnswerKeyEditor key={`key-${a.version}`} criteria={a.criteria} answerKey={key} onSave={(entries) => routes.putAnswerKey(a.id, { entries })} />
+      <AnswerKeyEditor
+        key={`key-${a.version}`}
+        criteria={a.criteria}
+        answerKey={key}
+        onSave={(entries) => routes.putAnswerKey(a.id, { entries })}
+        onAccept={() => routes.acceptAnswerKey(a.id)}
+      />
 
       <h2>Publish and grade</h2>
       {actionError !== null && <ErrorNotice error={actionError} />}

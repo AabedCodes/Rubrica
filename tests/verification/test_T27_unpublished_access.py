@@ -1,20 +1,20 @@
 """T-27: a student fetches an unpublished assignment or an answer key.
 
-C29 (route checks) needs the web app (E4) and is covered by the B3 matrix once routes
-exist; its test below skips until then. C03 (least privilege) and RLS are testable now:
+C29 (route checks) is tested over HTTP below and by tests/authz/test_b3_routes.py. C03 (least
+privilege) and RLS are tested without it:
 D's course_content service and a query with no filter at all, run in a student context,
 never return a draft assignment, another course's assignment or an answer key.
 """
 
 from uuid import uuid4
 
-import pytest
 from sqlalchemy import delete, insert, text
 from sqlalchemy.exc import DBAPIError
 
 from backend.app import course_content
 from backend.db import SessionContext
 from backend.db.models import Assignment
+from tests.support.api_clients import make_client
 from tests.support.db import KEY_TEXT, NOW
 from tests.verification.framework import verification
 
@@ -107,10 +107,34 @@ def test_t27_student_never_sees_drafts_or_answer_keys(rubrica_db, observed, evid
 @verification(
     threat="T-27",
     control=["C29", "C03"],
-    location="backend/app/course_content.py:list_assignments",
-    canary=f"input: GET of a draft assignment's URL (title '{CANARY}') with a student session",
-    expected="404 (not 403, so the draft's existence isn't revealed), and a denied audit row.",
+    location="backend/app/records.py:content_member; backend/app/routes/assignments.py",
+    canary=f"input: a draft assignment titled '{CANARY}' and answer keys, over HTTP",
+    expected=(
+        "A student gets 404 for the draft on every route, so its existence isn't revealed, and "
+        "403 for the answer key of an assignment they can see. The instructor gets both."
+    ),
 )
-def test_t27_student_gets_404_for_a_draft_over_http(observed):
-    observed("not run: the web app and its routes (E4, B3) aren't built yet")
-    pytest.skip("needs the web app routes (E4) and the B3 route matrix")
+def test_t27_student_gets_404_for_a_draft_over_http(rubrica_db, observed, evidence):
+    teacher, alice = make_client(rubrica_db, "instructor1"), make_client(rubrica_db, "alice")
+    course = f"/courses/{rubrica_db.ids['course1']}/assignments"
+    new = {"title": CANARY, "instructions": "", "due_at": "2030-01-01T00:00:00Z"}
+    draft = teacher.post(course, new).json["id"]
+    try:
+        paths = [f"/assignments/{draft}{x}" for x in ("", "/answer-key", "/my-submission")]
+        hidden = {p.replace(draft, "draft"): alice.get(p).status for p in paths}
+        listed = CANARY in str(alice.get(course).json)
+        a1 = f"/assignments/{rubrica_db.ids['a1']}/answer-key"
+        key = {"student": alice.get(a1), "instructor": teacher.get(a1)}
+        staff = teacher.get(paths[0]).status
+    finally:
+        with rubrica_db.owner.begin() as conn:
+            conn.execute(delete(Assignment).where(Assignment.title == CANARY))
+
+    evidence("draft_status_for_student", hidden)
+    observed(
+        f"draft for student: {hidden}, listed: {listed}; for instructor: {staff}; answer key: "
+        f"student {key['student'].status}, instructor {key['instructor'].status}"
+    )
+    assert set(hidden.values()) == {404} and not listed and staff == 200
+    assert key["student"].status == 403 and KEY_TEXT.encode() not in key["student"].body
+    assert key["instructor"].json["entries"][0]["content"] == KEY_TEXT

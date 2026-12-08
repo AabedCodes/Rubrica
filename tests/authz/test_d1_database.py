@@ -533,7 +533,8 @@ def test_ingestion_stores_submission_text_only_for_matching_course_and_hash(data
         extracted = conn.scalar(
             select(Submission.extracted_text).where(Submission.id == submission)
         )
-        assert extracted == "Synthetic parsed text"
+        # The typed answer ("Synthetic") is graded together with the PDF text (0018).
+        assert extracted.split() == ["Synthetic", "Synthetic", "parsed", "text"]
 
 
 def test_citation_endpoint_checks_scope_before_transport_and_persists_result(database, monkeypatch):

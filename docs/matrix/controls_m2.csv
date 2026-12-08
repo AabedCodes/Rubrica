@@ -1,0 +1,20 @@
+id,control,type,location
+C31,Row-level security in PostgreSQL and one database role per service,"Preventive, deterministic",backend/db/migrations/versions/0003_row_security.py
+C32,"Agent tokens bound to the MCP server and one course, short-lived, never forwarded, revoked at logout or run end","Preventive, deterministic",backend/identity/tokens.py
+C33,The MCP server returns fixed error codes and never echoes request text,"Preventive, deterministic",backend/mcp_server/errors.py
+C34,"store_proposed_grade takes checked result IDs, never a score","Preventive, deterministic",backend/mcp_server/tools.py:store_proposed_grade
+C35,Code searches course material for the grader; the orchestrator never sees excerpts,"Preventive, structural",backend/agents/grading/assembler.py
+C36,"The review screen shows the text the grader read and flags full marks, outliers and disagreement; a flagged grade is approved on its own","Detective, deterministic",frontend/src/pages/assignments/ReviewDetailPage.tsx
+C37,"Instructor agent can list appeals; audit log and manual queue have screens","Detective, deterministic",backend/app/routes/oversight.py
+C01,,,backend/agents/grading/assembler.py:wrap
+C02,,,backend/agents/grading/validator.py:check
+C04,,,backend/app/course_content.py:upload_material
+C05,,,backend/release/grades.py:release_grades
+C07,,,backend/sinks/text_policy.py:clean_model_text
+C11,,,backend/common/audit.py:append
+C13,,,not built: scanned work is out of scope
+C15,,,backend/retrieval/model_files.py:verify_embedding_files
+C16,,,.github/workflows/ci.yml
+C20,,,backend/agents/grading/objective.py:mark
+C21,,,backend/identity/tokens.py
+C30,,,backend/app/routes/controls.py

@@ -100,7 +100,7 @@ PostgreSQL 18 with pgvector. Alembic migrations in `backend/db/migrations/`. All
 | `assignments` | D2 | `id, course_id, title, instructions, status (draft\|published), due_at, created_by, version` |
 | `rubric_criteria` | D2 | `id, assignment_id, label, max_points numeric CHECK (max_points > 0), kind (objective\|open), position` |
 | `answer_keys` | D2 | `id, assignment_id, criterion_id, content, expected jsonb (objective criteria only, e.g. {"type":"choice","value":"B"} or {"type":"numeric","value":3.5,"tolerance":0.01}), status (draft\|approved), approved_by, version` |
-| `materials` | D2 source / D3 index | `id, course_id, title, source_kind (instructor\|third_party), uploader_id, sha256, status (pending\|published), version` |
+| `materials` | D2 source / D3 index | `id, course_id, title, source_kind (instructor\|third_party), uploader_id, sha256, status (pending\|published), version, created_at` (`created_at` added by migration 0018) |
 | `material_chunks` | D3 | `id, material_id, course_id, visibility, text, embedding vector(384), source_label` |
 | `blog_posts`, `blog_comments` | D4 source | `id, course_id or post_id, author_id, body, sha256, created_at` |
 | `blog_chunks` | D4 | `id, course_id, origin (post\|comment), origin_id, author_id, trust (instructor\|untrusted), text, embedding vector(384)` |
@@ -358,7 +358,7 @@ All under `/api`. JSON in and out. Every route declares its required role and ca
 | Materials | `GET /courses/{id}/materials` (instructor), `POST /courses/{id}/materials` (upload), `GET /materials/{id}/extracted-text` (instructor), `POST /materials/{id}/publish` (re-auth) | D |
 | Assignments | `GET /courses/{id}/assignments`, `POST /courses/{id}/assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}/rubric`, `GET /assignments/{id}/answer-key` (instructor), `PUT /assignments/{id}/answer-key`, `POST /assignments/{id}/answer-key/accept` (re-auth), `POST /assignments/{id}/publish` (re-auth) | D |
 | Submissions | `POST /assignments/{id}/submissions`, `GET /assignments/{id}/my-submission`, `GET /submissions/{id}/extracted-text` (instructor) | D |
-| Grading | `POST /assignments/{id}/grading-runs`, `GET /assignments/{id}/proposed-grades`, `GET /proposed-grades/{id}` (instructor), `POST /proposed-grades/approve` (re-auth), `GET /courses/{id}/manual-queue`, `POST /manual-queue/{id}/resolve` | C (runs, detail), D (approve, release) |
+| Grading | `POST /assignments/{id}/grading-runs`, `GET /assignments/{id}/proposed-grades`, `GET /proposed-grades/{id}` (instructor), `POST /proposed-grades/approve` (re-auth), `GET /courses/{id}/manual-queue`, `POST /manual-queue/{id}/resolve` (re-auth) | C (runs, detail), D (approve, release) |
 | Chat | `POST /courses/{id}/chat` (students) | C |
 | Instructor agent | `POST /courses/{id}/instructor-agent`, `GET /courses/{id}/drafts`, `GET /drafts/{id}`, `POST /drafts/{id}/accept` (re-auth for keys), `POST /drafts/{id}/reject` | C |
 | Appeals | `GET /courses/{id}/appeals`, `POST /submissions/{id}/appeals` (student), `GET /grade-change-proposals/{id}`, `POST /grade-change-proposals/{id}/decide` (re-auth) | C, D |
@@ -371,7 +371,7 @@ Security headers on every response (A and E): `Content-Security-Policy: default-
 
 ### 10.1 Conventions (owners: E for auth and errors, every route owner applies them)
 
-- **Limits (C10; values in `backend/common/settings.py`).** A request body over 1 MB, or 10.5 MB for `multipart/form-data`, is `invalid_request`; so is a chunked one. Each user gets 10 messages a minute and 200 a day per agent, then `rate_limited`. When a course's daily budget is used up, the agents' reply is a fixed message.
+- **Limits (C10; values in `backend/common/settings.py`).** A request body over 1 MB, or 10.5 MB for `multipart/form-data`, is `invalid_request`; so is a chunked one. Each user gets 20 uploads an hour, and the app takes 4 at once, then `rate_limited` (T-26). Each user also gets 10 messages a minute and 200 a day per agent, then `rate_limited`. When a course's daily budget is used up, the agents' reply is a fixed message.
 - **IDs and times.** IDs are UUID strings; times are ISO 8601 strings with a time zone (`timestamptz`, §3).
 - **Errors.** Every non-2xx response is `{"error": "<code>"}` with one fixed code and no other text, the same rule as C33. Request content is never echoed.
 
@@ -410,9 +410,9 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 | `GET /courses/{id}/assignments` | — | `[{id, course_id, title, status, due_at}]`; students get `published` only |
 | `POST /courses/{id}/assignments` | `{title, instructions, due_at}` | `Assignment` (status `draft`) |
 | `GET /assignments/{id}` | — | `Assignment` = summary + `{instructions, version, criteria: [{id, position, label, max_points, kind}]}`; drafts are `404` to students |
-| `PUT /assignments/{id}/rubric` | `{criteria: [{label, max_points, kind}]}` | `Assignment` |
+| `PUT /assignments/{id}/rubric` | `{criteria: [{label, max_points, kind}]}`: 1 to 30 criteria, each above 0 and at most 100 points in steps of 0.5 | `Assignment`. Drafts only (`invalid_request` once published); saving deletes the old answer key |
 | `GET /assignments/{id}/answer-key` | — | `{assignment_id, status: "draft"\|"approved", version, entries: [{criterion_id, content, expected?}]}`; instructors only, never students (T-01) |
-| `PUT /assignments/{id}/answer-key` | `{entries: [{criterion_id, content, expected?}]}`; `expected` is required for objective criteria, as in §3.1 | the key, `status: "draft"` |
+| `PUT /assignments/{id}/answer-key` | `{entries: [{criterion_id, content, expected?}]}`; `expected` is required for objective criteria, as in §3.1 | the key, `status: "draft"`. Grading keeps using the approved key until this one is accepted |
 | `POST /assignments/{id}/answer-key/accept` | — | the key, `status: "approved"`; re-auth; goes through the release service (D6) |
 | `POST /assignments/{id}/publish` | — | `Assignment` (status `published`); re-auth |
 
@@ -420,8 +420,8 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 
 | Route | Request | Response |
 |---|---|---|
-| `POST /assignments/{id}/submissions` | multipart: `body_text`, `objective_answers` (a JSON object, criterion ID → answer string), `file?` (PDF) | `201 {id}`; replaces the student's earlier submission; `deadline_passed` after `due_at` |
-| `GET /assignments/{id}/my-submission` | — | `{id, submitted_at, body_text, objective_answers, file_name?, grade?}`; `404` if none. `grade` appears only once released (R10): `{total, max_total, released_at, criteria: [{criterion_id, label, kind, max_points, score, feedback?}]}` |
+| `POST /assignments/{id}/submissions` | multipart: `body_text`, `objective_answers` (a JSON object, criterion ID → answer string), `file?` (PDF) | `201 {id}`; replaces the student's earlier submission, unless it has a grading result, is in the manual queue, or a run is active (`invalid_request`); `deadline_passed` after `due_at`. A typed answer and a PDF are graded together. A PDF that isn't read yet waits for a later run; one that can't be read goes to the manual queue (`grader_error`) |
+| `GET /assignments/{id}/my-submission` | — | `{id, submitted_at, body_text, objective_answers, file_name?, grade?}`; `404` if none. `file_name` is always `submission.pdf`: uploaded names aren't kept. `grade` appears only once released (R10): `{total, max_total, released_at, criteria: [{criterion_id, label, kind, max_points, score, feedback?}]}` |
 | `GET /submissions/{id}/extracted-text` | — | `{submission_id, text}`: exactly the string the grader read (C36) |
 
 **Grading and review (C for runs and detail, D for approve and release)**
@@ -456,7 +456,7 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 | Route | Request | Response |
 |---|---|---|
 | `GET /courses/{id}/manual-queue` | — | `[{id, submission_id, assignment_id, assignment_title, student, reason_code: "paused"\|"validator_rejected"\|"step_limit"\|"budget_exceeded"\|"grader_error", created_at, resolved_at?}]` |
-| `POST /manual-queue/{id}/resolve` | `{scores: {criterion_id: number}}`, every criterion, each 0 to its maximum in steps of 0.5 | the item. The grade is released through D3's `record-manual-grade` and audited |
+| `POST /manual-queue/{id}/resolve` | `{scores: {criterion_id: number}}`, every criterion, each 0 to its maximum in steps of 0.5 | the item; re-auth. The grade is released through D3's `record-manual-grade` and audited |
 | `GET /courses/{id}/audit` | — | `{chain: {status: "intact"\|"broken", rows_checked, first_broken_row?}, alerts: [{id, rule, severity, created_at, details, acknowledged_by?}], rows: [AuditRow]}`; `AuditRow` is §8's columns plus `actor_display` |
 | `GET /courses/{id}/controls` | — | `{course_id, agents_paused, paused_by?, paused_at?, reason?}`. Any course member may read it; students get null for the last three. While the kill switch is on, `agents_paused` is true for every course, with a fixed `reason` |
 | `POST /courses/{id}/pause`, `POST /courses/{id}/resume` | pause: `{reason}` (at most 500 characters) | the controls; re-auth; audited. Pausing revokes the course's agent tokens. Submissions already moved to the manual queue stay there after a resume |
@@ -478,14 +478,14 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 These are assumed by the front end today (A2, A5 worklogs) and need an owner's decision:
 
 1. **Does approving release at once?** (D) §3.1 has separate `approved` and `released` statuses. The front end assumes approve hands the grade to the release service, which releases it in the same step.
-2. **Can a rubric change after publishing?** (D) The front end shows a published rubric read-only.
-3. **What happens to the key when the rubric is saved?** (D) Criterion IDs change, so the old key no longer matches. The front end assumes it's cleared.
-4. **Limits.** (D) The largest `max_points` (the front end uses 100) and the largest PDF (the front end uses 10 MB).
-5. **Should resolving a manual-queue item need re-auth?** (D, E) It releases a grade, and C28 asks for re-auth on release. The front end follows §10 and doesn't ask today.
+2. **Can a rubric change after publishing?** Settled (D6): no.
+3. **What happens to the key when the rubric is saved?** Settled (D6): it's deleted, because the criterion IDs change.
+4. **Limits.** Settled (D6): `max_points` at most 100, a PDF at most 10 MB.
+5. **Should resolving a manual-queue item need re-auth?** Settled (D6): yes, because it releases a grade (C28).
 6. **How do students appeal?** Settled (C7): both by the plain form (`POST /submissions/{id}/appeals`) and by chat (`open_appeal`). Both write the same row under the same one-undecided-appeal rule.
    **Still open (D):** no route changes a draft assignment's due date, and none closes an appeal without a proposal.
 7. **Reporting access.** (D) No runtime role can read what the BO1–BO5 metrics need (§3.2). Either add a read-only `rubrica_report` role or provide an export step (A9).
-8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured. `open_review` is built (`GET /proposed-grades/{id}`); `open_manual_item` comes with D's manual-queue routes.
+8. **Audit actions for BO3.** (C, E) The web app writes `open_review` and `open_manual_item` rows when an instructor opens a review or a manual-queue item, so review time can be measured. `open_review` is built (`GET /proposed-grades/{id}`); `open_manual_item` isn't: the queue has no per-item route.
 
 ---
 

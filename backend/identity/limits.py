@@ -53,3 +53,4 @@ by_ip = FixedWindow(IP_FAILURES)
 
 messages_per_minute = FixedWindow(settings.AGENT_MESSAGES_PER_MINUTE, 60)
 messages_per_day = FixedWindow(settings.AGENT_MESSAGES_PER_DAY, 24 * 60 * 60)
+uploads_per_hour = FixedWindow(settings.UPLOADS_PER_HOUR, 60 * 60)

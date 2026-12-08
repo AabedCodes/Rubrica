@@ -1,0 +1,49 @@
+threat,residual
+T-01,"Text the instructor put in published material can still give an answer away, and C23 finds copies, not paraphrases. The chat agent has no access to keys."
+T-02,An instructor can accept a bad proposal without reading it. The screen shows the stored scores next to the proposed ones.
+T-03,Material an instructor approves can still carry instructions. Scores stay within the rubric and need approval.
+T-04,A fooled grader can still give a high score inside the rubric's range. The instructor sees the text it read and approves every grade. Not measured on a real model.
+T-05,Someone using a student's own account sees that student's data.
+T-06,A comment can still put wrong or rude text into a reply. It can't widen what the agent may read.
+T-07,A page can still cause a wrong citation verdict. The verdict changes no score.
+T-08,The fetcher can reach any public site over HTTPS.
+T-09,A link to an allowed site can still be clicked. No image loads by itself.
+T-10,"A bug in the Markdown library could let script through. The CSP blocks inline script."
+T-11,None from model text: the email has none.
+T-12,An honest but wrong result is stored as it is. It stays pending until approved.
+T-13,A third-party excerpt an instructor published can still read like a rule.
+T-14,A real instructor can mislabel a file.
+T-15,A malicious parser library can still return false text for a submission.
+T-16,A real but malicious package with a good history would pass. Transitive packages aren't all checked.
+T-17,A pinned version can itself be malicious. Scanners run on every pull request.
+T-18,"A reviewer can approve a bad description. The agents stop on any other change."
+T-19,"The database owner password reaches everything. It is mounted only in the database and migration containers."
+T-20,A student's wrong explanation can appear in a reply. It is labelled as a student comment. Not measured on a real model.
+T-21,"The checker can be fooled into saying a page supports a claim, so the instructor may trust a bad citation."
+T-22,"OPEN (FINDING-C11-01): the running services don't check prompts for names, so a name typed in an answer or a chat message reaches the provider. Our data is synthetic. Must be fixed before real students use it."
+T-23,A table added without a policy would be open. The RLS tests cover the tables we have.
+T-24,A wrong address in the roster gets the email.
+T-25,"One course can use up its own daily budget, and its agents then stop until the next UTC day. Message counters reset when web restarts."
+T-26,"Many accounts together can still fill the queue, and there are no per-course queue limits (T-44)."
+T-27,An instructor can publish too early by mistake.
+T-28,Students have no second factor.
+T-29,Students can't submit scanned work.
+T-30,We trust the publisher of the pinned weights.
+T-31,An attacker inside a session re-authenticated in the last 5 minutes can release grades. Each release is audited.
+T-32,Someone with the owner role could rewrite the whole chain. No copy is kept outside the database.
+T-33,None from model text: headers are fixed.
+T-34,A spreadsheet app may treat a prefix we don't know as a formula.
+T-35,The agent can still say something wrong. Only an instructor's decision counts.
+T-36,We trust the pinned revision itself.
+T-37,Accepted. A confident style can nudge a score inside the range. The instructor reviews each grade and students can appeal.
+T-38,"The deny rules are a guard rail, not a sandbox, on Windows."
+T-39,No test. Changes under .claude/ need a code owner's review.
+T-40,Members' own extensions are outside the repository's controls.
+T-41,A repository admin can change workflow permissions.
+T-42,No test for the running containers' environment or logs. Secrets are mounted as files.
+T-43,"On Docker Desktop the edge proxy, which holds no secrets, can reach the internet."
+T-44,"Open: no per-course queue limits, so a large run delays other courses."
+T-45,A crafted input can use up one run's limits and part of the course's budget.
+T-46,Not tested. The chat agent's tools and token don't depend on its prompt.
+T-47,We can't make an instructor read. Flagged grades can't be approved in bulk.
+T-48,A service on the internal network with a valid token is trusted.
