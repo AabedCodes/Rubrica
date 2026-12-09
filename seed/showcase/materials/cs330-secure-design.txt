@@ -1,0 +1,13 @@
+Lecture 1 · Secure design principles
+
+Least privilege: every component gets the smallest set of permissions it needs, for the shortest time. Database roles are split per service, and a service that only reads grades has no write grant.
+
+Defence in depth: assume each control fails sometimes. Input validation, parameterised queries, row-level security and output encoding each stop a different slice of attacks.
+
+Fail closed: when a check cannot complete, deny. A permission lookup that times out is a refusal, not a pass.
+
+Complete mediation: check authorisation on every request, on the server, against the current session. Hiding a button in the interface is a convenience, not a control.
+
+Separation of duties: the person or service that proposes a change is not the one that applies it. Two-person rules protect grade releases, deployments and key rotation.
+
+Keep secrets out of code: secrets live in a secret store, reach services at runtime, and never appear in logs, commits or error messages.

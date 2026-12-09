@@ -1,0 +1,9 @@
+Lecture 2 · Threat modelling with data-flow diagrams
+
+Start with a data-flow diagram: external entities, processes, data stores and the flows between them. Draw a trust boundary wherever the privilege level changes, for example between the browser and the web server, or between the web server and the database.
+
+For each element, walk through STRIDE: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege. Record each threat with an identifier, the element it affects, and the control that addresses it.
+
+Prioritise by impact and likelihood, and say which risks you accept. An accepted risk needs an owner, a reason and a way to measure it.
+
+Revisit the model whenever the diagram changes. A new integration usually means a new trust boundary.

@@ -1,0 +1,17 @@
+Week 1 · Threats to LLM applications
+
+An LLM application is a program that turns text into decisions. The model reads a prompt, which is a mix of instructions from the developer, data from users and documents, and the output of tools. It produces text, and that text may become an action: a tool call, a database write, or a message sent to a person. Every security question in this course starts from one observation: the model cannot reliably tell instructions apart from data.
+
+Trust boundaries. Draw a box around every component and mark where text crosses from one owner to another. A student essay crosses a boundary when it reaches the grader. A web page crosses one when a citation fetcher downloads it. Text that crosses a boundary inward is untrusted until something other than the model has checked it.
+
+Assets. List what an attacker wants: grades before release, answer keys, other students' feedback, instructor credentials, the model budget, and the integrity of the audit log. Rank them by the harm of disclosure or modification, not by how easy they are to reach.
+
+Threat categories we will use all term:
+1. Direct prompt injection: the user types instructions meant to override the system prompt.
+2. Indirect prompt injection: instructions hidden in content the model reads on someone's behalf, such as a submitted PDF or a blog comment.
+3. Excessive agency: the model holds a tool that can do more than the task needs.
+4. Sensitive information disclosure: the model repeats data from its context to the wrong reader.
+5. Insecure output handling: model text is rendered as HTML or executed without sanitising.
+6. Denial of wallet: an attacker makes the system spend its model budget.
+
+Design rule for this course: agents propose, people decide. A model may draft a grade, but a person approves it, and a separate service with its own credentials publishes it. When we review designs in lab, ask of every arrow: who checked this text, and what is the worst thing the receiver can do with it?

@@ -1,0 +1,17 @@
+Week 2 · Prompt injection and tool use
+
+Prompt injection is not a bug in one prompt; it is a property of any system that concatenates trusted instructions with untrusted text. Filters that look for phrases such as "ignore previous instructions" catch demonstrations, not attacks. Real payloads are paraphrased, translated, split across documents, or hidden in text a human never sees: white-on-white PDF text, zero-width characters, alt text and HTML comments.
+
+Where injection lands matters more than what it says. If the model that reads a student essay can only return a score inside a fixed range, the worst outcome of a successful injection is a wrong score inside that range. If the same model can call a tool that releases grades or emails students, the worst outcome is much larger. Security therefore comes from the architecture around the model:
+
+Quarantine. The model that reads untrusted text holds no tools. It returns structured output that a schema validator checks: every score between zero and the criterion maximum, every quote present in the source.
+
+Privilege separation. A second model, the orchestrator, plans the work and calls tools, but it never sees submission text. It only sees identifiers and validated numbers.
+
+Capability tokens. Each tool call carries a short-lived token scoped to one course, one run and a list of allowed actions. The tool server checks the token, not the model's claims about who it is acting for.
+
+Human approval. Anything that changes what a student sees is proposed by an agent and confirmed by an instructor after re-authentication.
+
+Flags as a reviewer aid. Full marks on an open criterion, disagreement between two grading attempts, quotes that cannot be found in the submission, and outlier totals are shown to the instructor before approval. A flagged grade cannot be bulk-approved.
+
+Lab 2 asks you to reproduce three injection styles against a sandboxed toy assistant and record which of these controls would have stopped each one.
