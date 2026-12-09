@@ -5,10 +5,11 @@ n,component,residual
 4,SC-52,A new parser bug; output is also rendered safely in the browser
 5,SC-53,None: transformers 5.22.0 removed these findings (D4; 1 Dec)
 6,SC-57,Lint-time only; not in the built app
-7,SC-19 and SC-53,The torch finding has no fix and its code path isn't used; the acceptance ends on 9 Dec
+7,SC-19 and SC-53,Superseded by row 14
 8,SC-32 to SC-34 and SC-60,Findings without a fix stay open until the distribution ships one
 9,SC-26,None: false positive
 10,Tests,None: false positive
 11,SC-57,Build tools only
 12,SC-34,New Alpine advisories need another rebuild
 13,Tests,None: the old value was fake
+14,SC-19,The .pt2 loader is still unsafe upstream; we never load .pt2 files

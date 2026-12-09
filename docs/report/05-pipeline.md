@@ -4,8 +4,8 @@ Owner: E; every member contributes their tool row. The brief asks for: the CI se
 
 ## 5.1 Source control
 
-- `main` is protected: changes arrive by pull request only, with no force-push and no deletion. **TODO (repo admin):** turn on "Require approvals: 1" and require the status checks `lint`, `test`, `pins` and `compose-smoke`. As of 22 Nov these weren't enforced: PR #7 showed as mergeable with zero reviews.
-- `CODEOWNERS` names the required reviewer per area (deploy, CI, identity, scripts, the AI-BOM, the assistant rules: E; MCP and prompts: C; database: D). The B, C and D handles are added when each member claims their role issue.
+- `main` is protected, for admins too: changes arrive by pull request only, with one approval and all 12 CI checks green. A new commit cancels earlier approvals. (Checked 9 Dec. On 22 Nov none of this was enforced: PR #7 could be merged with no reviews.)
+- `CODEOWNERS` names the suggested reviewer per area, which GitHub doesn't enforce: any member's approval counts (deploy, CI, identity, scripts, the AI-BOM, the assistant rules: E; MCP and prompts: C; database: D). D's handle was never added.
 - The PR template asks for threat and control IDs, AI assistance (which tool, which parts), admission-check output for new dependencies, and has a reviewer checkbox "I read every AI-written line".
 - gitleaks runs as a pre-commit hook locally; CI is the real gate (E8).
 
@@ -30,12 +30,21 @@ Workflow hardening (C16): the top-level token has `permissions: contents: read`;
 
 ## 5.3 AI-assisted development
 
-Summarise §§2–5 of the policy here:
-- the rules table;
-- what the deny rules do and don't enforce (they are a guard rail, not a sandbox; there is no OS sandbox on native Windows);
-- the per-member tool table (SC-51);
-- the review gate.
+**How much AI we used.** A lot: all 84 worklog entries disclose AI help. 72 name Claude (Claude Opus 5.5) and 12 name Codex, which D used for early data work. The assistants wrote most of the code, tests and documents. Members chose the work, approved plans and reviewed the pull requests. The blind BO2 grades are A's own, by hand.
 
-Include the finding from 22 Nov: the assistant session that built the foundations was started outside the repo, so the project's deny rules weren't loaded. It pushed and used the GitHub API with E's credential, at E's request. Since then, the rule is to start assistants from the repo root.
+**Rules.** `CLAUDE.md` tells every assistant: never touch secrets, never add a package without the admission check, never edit lockfiles by hand, use synthetic data only, and disclose AI authorship in every PR.
 
-TODO: each member's deny-rule test result, and one example of a review comment that caught an AI mistake.
+**What enforces them.** The deny rules in `.claude/settings.json` block common mistakes, but they are not a sandbox: on native Windows, commands run with the member's full access. The real controls don't depend on the assistant: branch protection, CI and human review.
+
+**Review gate.** The PR says which assistant wrote which parts, and another member reviews it.
+
+| Member | Assistant | Reach | Deny-rule test |
+|---|---|---|---|
+| A | Claude Code | files, shell, and GitHub as A | partly: a command touching `.env` was blocked; `curl` not tried |
+| B and C | Claude Code, on a shared machine | files and shell, unsandboxed | partly: `curl` refused; `.env` not tried |
+| D | Claude and Codex (from the worklogs) | not recorded | not recorded |
+| E | Claude Code | files and shell, unsandboxed, and GitHub as the repo admin | passed on 7 Dec in a separate session, but the rules weren't enforced in E's main session |
+
+**A mistake that review caught.** In PR #51, the AI-written tool that stores proposed grades counted the existing grades and then added one, without a lock. Two calls at once could have stored an extra grade. A (Joudy) found it in review, and `backend/mcp_server/tools.py` now takes a lock first.
+
+**Finding from 22 Nov:** the assistant session that built the foundations was started outside the repo, so the project's deny rules weren't loaded. It pushed and used the GitHub API with E's credential, at E's request. Since then, the rule is to start assistants from the repo root.
