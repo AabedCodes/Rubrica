@@ -2,7 +2,7 @@
 
 - **Author:** Codex, on behalf of the requester
 - **Date finished:** 2026-12-09
-- **PR / commits:** Consolidated demo branch, incorporating #73 and #79
+- **PR / commits:** #80, incorporating #73 and #79
 - **Threats / controls:** C07, C29, C36 for the UI. The incorporated PRs have their own worklogs.
 - **Feeds report sections:** §3 verification and §9 demo walkthrough
 - **AI assistance:** Codex (GPT-6.2) implemented the UI work, resolved the demo-script conflict, and assembled the branch. The other PRs retain their original commits and authors.
@@ -33,6 +33,7 @@ The UI work uses existing routes and adds no dependencies. #79 contains its sepa
 - `make lint`, `make test`, and `make e2e` passed on the combined branch: 113 frontend tests, 250 Python passes with 285 skips, and three Chromium checks.
 - Browser smoke checks verified the module reveal, a deliberately delayed chat response, grading selection, and reduced-motion behavior on a phone viewport.
 - The Impeccable detector returned no findings for the edited motion targets.
+- The combined PR carries #79's full Torch admission output. The initial CI admission check required the output in the new PR body even though the original PR's worklog recorded it.
 
 ## Open items
 
