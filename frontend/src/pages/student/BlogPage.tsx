@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader } from "../../components/ModuleHeader";
 import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { studentRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -34,10 +35,11 @@ export function BlogPage() {
 
   return (
     <section>
-      <h1>Course blog</h1>
+      <ModuleHeader title="Course blog" tone="conversation" description="Read instructor posts and join the discussion." />
       {error !== null && <ErrorNotice error={error} />}
       {instructor && (
         <form
+          className="panel module-sheet module-form"
           aria-label="New post"
           onSubmit={(event) => {
             event.preventDefault();
@@ -56,14 +58,15 @@ export function BlogPage() {
       )}
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
-      {state.status === "ok" && state.data.length === 0 && <p>No posts yet.</p>}
+      {state.status === "ok" && state.data.length === 0 && <p className="module-empty">No posts yet.</p>}
       {state.status === "ok" &&
         state.data.map((post) => (
-          <article key={post.id} className="card" aria-label={`Post by ${post.author.display_name}`}>
-            <span className="badge source-blog_post">{authorLabel(post.author, "post")}</span>{" "}
-            <span className="muted">
-              {post.author.display_name}, {formatDate(post.created_at)}
-            </span>
+          <article key={post.id} className="panel module-sheet blog-post" aria-label={`Post by ${post.author.display_name}`}>
+            <header className="blog-post-header">
+              <strong>{post.author.display_name}</strong>
+              <time className="muted" dateTime={post.created_at}>{formatDate(post.created_at)}</time>
+              <span className="badge source-blog_post">{authorLabel(post.author, "post")}</span>
+            </header>
             <SafeMarkdown text={post.body} />
             {instructor && (
               <button type="button" onClick={() => act(studentRoutes(api).deletePost(post.id))}>
@@ -99,6 +102,7 @@ function CommentForm({ onSubmit }: { onSubmit: (body: string) => void }) {
   const [body, setBody] = useState("");
   return (
     <form
+      className="module-form blog-composer"
       aria-label="Add a comment"
       onSubmit={(event) => {
         event.preventDefault();

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { ExtractedTextView } from "../../components/ExtractedTextView";
 import { studentRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -25,12 +26,9 @@ export function MaterialsPage() {
 
   return (
     <section>
-      <h1>Course materials</h1>
-      <p className="muted">
-        Published material is searchable by the course's AI agents. Read the extracted text before publishing: hidden text is
-        marked (C04).
-      </p>
+      <ModuleHeader title="Course materials" description="Published materials are searchable by this course’s AI agents. Review the extracted text and hidden-text markings before publishing." />
       <form
+        className="panel module-sheet module-form"
         aria-label="Upload material"
         noValidate
         onSubmit={(event) => {
@@ -53,6 +51,7 @@ export function MaterialsPage() {
             .finally(() => setBusy(false));
         }}
       >
+        <h2>Upload material</h2>
         <label>
           Title
           <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
@@ -89,30 +88,32 @@ export function MaterialsPage() {
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {state.status === "ok" && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Source</th>
-              <th>Parse status</th>
-              <th>Status</th>
-              <th>Uploaded</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.data.map((m) => (
-              <tr key={m.id}>
-                <td>
-                  <Link to={`/courses/${encodeURIComponent(courseId)}/materials/${encodeURIComponent(m.id)}`}>{m.title}</Link>
-                </td>
-                <td>{m.source_kind === "third_party" ? "Third-party source" : "Instructor material"}</td>
-                <td>{PARSE[m.parse_status] ?? m.parse_status}</td>
-                <td>{m.status === "published" ? "Published" : "Not published"}</td>
-                <td>{formatDate(m.uploaded_at)}</td>
+        <ModuleTable label="Uploaded materials">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Source</th>
+                <th>Parse status</th>
+                <th>Status</th>
+                <th>Uploaded</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.data.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <Link to={`/courses/${encodeURIComponent(courseId)}/materials/${encodeURIComponent(m.id)}`}>{m.title}</Link>
+                  </td>
+                  <td>{m.source_kind === "third_party" ? "Third-party source" : "Instructor material"}</td>
+                  <td>{PARSE[m.parse_status] ?? m.parse_status}</td>
+                  <td>{m.status === "published" ? "Published" : "Not published"}</td>
+                  <td>{formatDate(m.uploaded_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ModuleTable>
       )}
     </section>
   );
@@ -142,11 +143,11 @@ export function MaterialPage() {
       <p>
         <Link to={`/courses/${encodeURIComponent(courseId)}/materials`}>← Back to materials</Link>
       </p>
-      <div className="page-head">
-        <h1>{m.title}</h1>
-        <span className="badge">{m.source_kind === "third_party" ? "Third-party source" : "Instructor material"}</span>
-        <span className="badge">{m.status === "published" ? "Published" : "Not published"}</span>
-      </div>
+      <ModuleHeader
+        title={m.title}
+        description={m.source_kind === "third_party" ? "Third-party source" : "Instructor material"}
+        action={<span className="module-status">{m.status === "published" ? "Published" : "Not published"}</span>}
+      />
       {text === null ? <p>{PARSE[m.parse_status]}</p> : <ExtractedTextView text={text} />}
       {error !== null && <ErrorNotice error={error} />}
       {m.status === "pending" && text !== null && (

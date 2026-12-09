@@ -4,6 +4,7 @@ import { ApiError } from "../../api";
 import { useAuth } from "../../auth/AuthContext";
 import { AnswerKeyEditor } from "../../components/AnswerKeyEditor";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader } from "../../components/ModuleHeader";
 import { RubricEditor } from "../../components/RubricEditor";
 import { contentRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -33,61 +34,70 @@ export function InstructorAssignmentPage({ courseId, assignmentId }: { courseId:
 
   return (
     <section>
-      <div className="page-head">
-        <h1>{a.title}</h1>
-        <span className={`badge ${published ? "badge-ok" : ""}`}>{published ? "Published" : "Draft"}</span>
-      </div>
-      <p>Due {formatDate(a.due_at)}</p>
-      <p className="prewrap">{a.instructions}</p>
-
-      <h2>Rubric</h2>
-      <RubricEditor
-        key={`rubric-${a.version}`}
-        criteria={a.criteria}
-        readOnly={published}
-        onSave={async (criteria) => {
-          await routes.putRubric(a.id, { criteria });
-          reload();
-        }}
+      <ModuleHeader
+        title={a.title}
+        description={<>Due <time dateTime={a.due_at}>{formatDate(a.due_at)}</time></>}
+        action={<span className="module-status">{published ? "Published" : "Draft"}</span>}
       />
+      <section className="panel module-sheet" aria-label="Instructions">
+        <h2>Instructions</h2>
+        <p className="prewrap">{a.instructions || "No instructions were added for this assignment."}</p>
+      </section>
 
-      <h2>Answer key</h2>
-      <p className="muted">Never shown to students (T-01). Objective criteria are marked by code against it (C20).</p>
-      <AnswerKeyEditor
-        key={`key-${a.version}`}
-        criteria={a.criteria}
-        answerKey={key}
-        onSave={(entries) => routes.putAnswerKey(a.id, { entries })}
-        onAccept={() => routes.acceptAnswerKey(a.id)}
-      />
+      <section className="panel module-sheet module-form" aria-label="Rubric editor">
+        <h2>Rubric</h2>
+        <RubricEditor
+          key={`rubric-${a.version}`}
+          criteria={a.criteria}
+          readOnly={published}
+          onSave={async (criteria) => {
+            await routes.putRubric(a.id, { criteria });
+            reload();
+          }}
+        />
+      </section>
 
-      <h2>Publish and grade</h2>
-      {actionError !== null && <ErrorNotice error={actionError} />}
-      {!published ? (
-        <>
-          <p className="muted">Publishing shows the assignment to students. It needs your authenticator code (C28).</p>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || a.criteria.length === 0}
-            onClick={() => {
-              setBusy(true);
-              setActionError(null);
-              routes
-                .publish(a.id)
-                .then(() => reload())
-                .catch((err: unknown) => setActionError(err))
-                .finally(() => setBusy(false));
-            }}
-          >
-            Publish assignment
-          </button>
-        </>
-      ) : (
-        <p>
-          <Link to={reviewPath}>Start grading and review proposed grades</Link>
-        </p>
-      )}
+      <section className="panel module-sheet module-form" aria-label="Answer key editor">
+        <h2>Answer key</h2>
+        <p className="muted">Never shown to students (T-01). Objective criteria are marked by code against it (C20).</p>
+        <AnswerKeyEditor
+          key={`key-${a.version}`}
+          criteria={a.criteria}
+          answerKey={key}
+          onSave={(entries) => routes.putAnswerKey(a.id, { entries })}
+          onAccept={() => routes.acceptAnswerKey(a.id)}
+        />
+      </section>
+
+      <section className="panel module-sheet" aria-label="Publish and grade">
+        <h2>Publish and grade</h2>
+        {actionError !== null && <ErrorNotice error={actionError} />}
+        {!published ? (
+          <>
+            <p className="muted">Publishing shows the assignment to students. It needs your authenticator code (C28).</p>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || a.criteria.length === 0}
+              onClick={() => {
+                setBusy(true);
+                setActionError(null);
+                routes
+                  .publish(a.id)
+                  .then(() => reload())
+                  .catch((err: unknown) => setActionError(err))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Publish assignment
+            </button>
+          </>
+        ) : (
+          <p>
+            <Link className="button-link primary-link" to={reviewPath}>Start grading and review proposed grades</Link>
+          </p>
+        )}
+      </section>
     </section>
   );
 }

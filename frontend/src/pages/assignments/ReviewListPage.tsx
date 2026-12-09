@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { FlagBadges } from "../../components/GradeBits";
 import { contentRoutes, gradingRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -63,7 +64,7 @@ export function ReviewListPage() {
 
   return (
     <section>
-      <h1>Review: {assignment.title}</h1>
+      <ModuleHeader title={`Review: ${assignment.title}`} tone="review" description="Run grading, inspect proposals, and approve scores for release." />
       <div className="actions actions-left">
         <button
           type="button"
@@ -85,60 +86,62 @@ export function ReviewListPage() {
       {error !== null && <ErrorNotice error={error} />}
 
       {rows.length === 0 ? (
-        <p>No proposed grades yet. Start a grading run once students have submitted.</p>
+        <p className="module-empty">No proposed grades yet. Start a grading run once students have submitted.</p>
       ) : (
         <>
           <p className="muted">
             Flagged grades are listed first and can only be approved from their detail view. Approving releases the grade to the
             student and needs your authenticator code.
           </p>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>
-                  <span className="visually-hidden">Select</span>
-                </th>
-                <th>Student</th>
-                <th>Proposed total</th>
-                <th>Flags</th>
-                <th>Status</th>
-                <th>Detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className={r.flags.length ? "row-flagged" : undefined}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${r.student.display_name}`}
-                      disabled={!bulkApprovable(r)}
-                      checked={selected.has(r.id)}
-                      onChange={(e) =>
-                        setSelected((s) => {
-                          const next = new Set(s);
-                          if (e.target.checked) next.add(r.id);
-                          else next.delete(r.id);
-                          return next;
-                        })
-                      }
-                    />
-                  </td>
-                  <td>{r.student.display_name}</td>
-                  <td>
-                    {r.total} / {r.max_total}
-                  </td>
-                  <td>
-                    <FlagBadges flags={r.flags} />
-                  </td>
-                  <td>{r.status}</td>
-                  <td>
-                    <Link to={`${detailBase}/${encodeURIComponent(r.id)}`}>Open</Link>
-                  </td>
+          <ModuleTable label="Proposed grades">
+            <table className="table review-table">
+              <thead>
+                <tr>
+                  <th>
+                    <span className="visually-hidden">Select</span>
+                  </th>
+                  <th>Student</th>
+                  <th>Proposed total</th>
+                  <th>Flags</th>
+                  <th>Status</th>
+                  <th>Detail</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className={r.flags.length ? "row-flagged" : bulkApprovable(r) && selected.has(r.id) ? "review-selected" : undefined}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${r.student.display_name}`}
+                        disabled={!bulkApprovable(r)}
+                        checked={selected.has(r.id)}
+                        onChange={(e) =>
+                          setSelected((s) => {
+                            const next = new Set(s);
+                            if (e.target.checked) next.add(r.id);
+                            else next.delete(r.id);
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td>{r.student.display_name}</td>
+                    <td>
+                      {r.total} / {r.max_total}
+                    </td>
+                    <td>
+                      <FlagBadges flags={r.flags} />
+                    </td>
+                    <td>{r.status}</td>
+                    <td>
+                      <Link to={`${detailBase}/${encodeURIComponent(r.id)}`}>Open</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ModuleTable>
           <div className="actions actions-left">
             <button
               type="button"

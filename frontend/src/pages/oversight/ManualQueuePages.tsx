@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { ExtractedTextView } from "../../components/ExtractedTextView";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { contentRoutes, gradingRoutes, oversightRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
 import { formatDate } from "../../rubric";
@@ -25,36 +26,37 @@ export function ManualQueuePage() {
   const { state } = useLoad(loader);
   return (
     <section>
-      <h1>Manual queue</h1>
-      <p className="muted">Submissions the AI grader didn't grade. You grade these by hand.</p>
+      <ModuleHeader title="Manual queue" tone="review" description="Open submissions that need to be graded by hand." />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
-      {state.status === "ok" && state.data.length === 0 && <p>The queue is empty.</p>}
+      {state.status === "ok" && state.data.length === 0 && <p className="module-empty">The queue is empty.</p>}
       {state.status === "ok" && state.data.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Assignment</th>
-              <th>Why</th>
-              <th>Since</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.data.map((q) => (
-              <tr key={q.id}>
-                <td>
-                  <Link to={`/courses/${encodeURIComponent(courseId)}/manual-queue/${encodeURIComponent(q.id)}`}>{q.student.display_name}</Link>
-                </td>
-                <td>{q.assignment_title}</td>
-                <td>{REASONS[q.reason_code] ?? q.reason_code}</td>
-                <td>{formatDate(q.created_at)}</td>
-                <td>{q.resolved_at ? "Graded" : "Waiting"}</td>
+        <ModuleTable label="Manual grading queue">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Assignment</th>
+                <th>Why</th>
+                <th>Since</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.data.map((q) => (
+                <tr key={q.id}>
+                  <td>
+                    <Link to={`/courses/${encodeURIComponent(courseId)}/manual-queue/${encodeURIComponent(q.id)}`}>{q.student.display_name}</Link>
+                  </td>
+                  <td>{q.assignment_title}</td>
+                  <td>{REASONS[q.reason_code] ?? q.reason_code}</td>
+                  <td>{formatDate(q.created_at)}</td>
+                  <td>{q.resolved_at ? "Graded" : "Waiting"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ModuleTable>
       )}
     </section>
   );
@@ -90,12 +92,11 @@ export function ManualItemPage() {
       <p>
         <Link to={`/courses/${encodeURIComponent(courseId)}/manual-queue`}>← Back to the manual queue</Link>
       </p>
-      <h1>
-        {item.student.display_name}: {item.assignment_title}
-      </h1>
-      <p>
-        Why it's here: <strong>{REASONS[item.reason_code] ?? item.reason_code}</strong>
-      </p>
+      <ModuleHeader
+        title={`${item.student.display_name}: ${item.assignment_title}`}
+        tone="review"
+        description={<>Why it’s here: <strong>{REASONS[item.reason_code] ?? item.reason_code}</strong></>}
+      />
       <div className="review-grid">
         <ExtractedTextView text={text} />
         <section aria-label="Your scores">

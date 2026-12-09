@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { useControls } from "../../components/CourseControls";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader } from "../../components/ModuleHeader";
 import { oversightRoutes } from "../../endpoints";
 
 /**
@@ -33,45 +34,47 @@ export function CourseSettingsPage() {
 
   return (
     <section>
-      <h1>Course settings</h1>
-      <h2>AI agents</h2>
-      {error !== null && <ErrorNotice error={error} />}
-      {controls.agents_paused ? (
-        <>
-          <p>
-            Agents are <strong>paused</strong>. Reason: {controls.reason}
-          </p>
-          <p className="effect">
-            Resuming lets agents act again: the chat agent answers, the instructor agent drafts, and new grading runs grade
-            instead of filling the manual queue. Items already in the manual queue stay there. Needs your authenticator code.
-          </p>
-          <button type="button" className="primary" disabled={busy} onClick={() => run(() => oversightRoutes(api).resume(courseId))}>
-            Resume AI agents
-          </button>
-        </>
-      ) : (
-        <form
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!reason.trim()) return;
-            run(() => oversightRoutes(api).pause(courseId, reason.trim()));
-          }}
-        >
-          <p className="effect">
-            Pausing stops every AI agent in this course at its next step: running grading moves the remaining submissions to
-            the manual queue, chat and the instructor agent stop answering. Students can still submit. Needs your
-            authenticator code.
-          </p>
-          <label>
-            Reason (shown on the banner and kept in the audit log)
-            <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <button type="submit" className="primary" disabled={busy || !reason.trim()}>
-            Pause AI agents for this course
-          </button>
-        </form>
-      )}
+      <ModuleHeader title="Course settings" tone="review" description="Manage AI agent activity for this course." />
+      <div className="panel module-sheet module-form settings-panel">
+        <h2>AI agents</h2>
+        {error !== null && <ErrorNotice error={error} />}
+        {controls.agents_paused ? (
+          <>
+            <p>
+              Agents are <strong>paused</strong>. Reason: {controls.reason}
+            </p>
+            <p className="effect">
+              Resuming lets agents act again: the chat agent answers, the instructor agent drafts, and new grading runs grade
+              instead of filling the manual queue. Items already in the manual queue stay there. Needs your authenticator code.
+            </p>
+            <button type="button" className="primary" disabled={busy} onClick={() => run(() => oversightRoutes(api).resume(courseId))}>
+              Resume AI agents
+            </button>
+          </>
+        ) : (
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!reason.trim()) return;
+              run(() => oversightRoutes(api).pause(courseId, reason.trim()));
+            }}
+          >
+            <p className="effect">
+              Pausing stops every AI agent in this course at its next step: running grading moves the remaining submissions to
+              the manual queue, chat and the instructor agent stop answering. Students can still submit. Needs your
+              authenticator code.
+            </p>
+            <label>
+              Reason (shown on the banner and kept in the audit log)
+              <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <button type="submit" className="primary" disabled={busy || !reason.trim()}>
+              Pause AI agents for this course
+            </button>
+          </form>
+        )}
+      </div>
     </section>
   );
 }

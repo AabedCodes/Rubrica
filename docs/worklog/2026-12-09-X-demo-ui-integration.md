@@ -1,0 +1,37 @@
+# X: Demo UI integration
+
+- **Author:** Codex, on behalf of the requester
+- **Date finished:** 2026-12-09
+- **PR / commits:** Consolidated demo branch, incorporating #73 and #79
+- **Threats / controls:** C07, C29, C36 for the UI. The incorporated PRs have their own worklogs.
+- **Feeds report sections:** §3 verification and §9 demo walkthrough
+- **AI assistance:** Codex (GPT-6.2) implemented the UI work, resolved the demo-script conflict, and assembled the branch. The other PRs retain their original commits and authors.
+
+## What was done
+
+- Added a short reveal to the module headers. Grading and oversight headers use an abstract rubric-bar motif.
+- Added an accessible waiting state for chat and a highlight for eligible grading rows selected for review.
+- Combined the frontend changes and the two reviewed branches for one GitHub review.
+
+## How
+
+The motion is CSS-only and gated on the user's reduced-motion preference. Chat displays the waiting state only during an active request and keeps the label visible after its dots settle. The grading row highlight follows the existing bulk approval selection and eligibility rules.
+
+## Decisions
+
+| Decision | Alternatives considered | Why |
+|---|---|---|
+| Keep the strongest motion in the module artwork | Animate the controls or delay page contents | The demo gets a distinct entrance while headings and inputs remain immediately available. |
+| Preserve the merged PRs' commits | Recreate the changes in the frontend commit | Commit ancestry keeps the contributors and review context visible. |
+
+## Deviations from the plan or `01-interfaces.md`
+
+The UI work uses existing routes and adds no dependencies. #79 contains its separately documented lockfile update.
+
+## Evidence
+
+See the combined pull request for verification results.
+
+## Open items
+
+GitHub review and repository-required CI checks apply to the combined PR.

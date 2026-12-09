@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { oversightRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
 import { formatDate } from "../../rubric";
@@ -26,34 +27,35 @@ export function DraftsPage() {
   const { state } = useLoad(loader);
   return (
     <section>
-      <h1>Drafts from the AI assistant</h1>
-      <p className="muted">The instructor agent can only draft. Nothing here takes effect until you accept it.</p>
+      <ModuleHeader title="Drafts from the AI assistant" tone="review" description="Review draft assignments, rubrics, and answer keys before accepting them." />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
-      {state.status === "ok" && state.data.length === 0 && <p>No drafts.</p>}
+      {state.status === "ok" && state.data.length === 0 && <p className="module-empty">No drafts.</p>}
       {state.status === "ok" && state.data.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Kind</th>
-              <th>Created</th>
-              <th>Status</th>
-              <th>Review</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.data.map((d) => (
-              <tr key={d.id}>
-                <td>{KIND[d.kind]}</td>
-                <td>{formatDate(d.created_at)}</td>
-                <td>{d.status}</td>
-                <td>
-                  <Link to={`/courses/${encodeURIComponent(courseId)}/drafts/${encodeURIComponent(d.id)}`}>Review draft</Link>
-                </td>
+        <ModuleTable label="AI drafts">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Kind</th>
+                <th>Created</th>
+                <th>Status</th>
+                <th>Review</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.data.map((d) => (
+                <tr key={d.id}>
+                  <td>{KIND[d.kind]}</td>
+                  <td>{formatDate(d.created_at)}</td>
+                  <td>{d.status}</td>
+                  <td>
+                    <Link to={`/courses/${encodeURIComponent(courseId)}/drafts/${encodeURIComponent(d.id)}`}>Review draft</Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ModuleTable>
       )}
     </section>
   );
@@ -86,10 +88,7 @@ export function DraftConfirmPage() {
       <p>
         <Link to={`/courses/${encodeURIComponent(courseId)}/drafts`}>← Back to drafts</Link>
       </p>
-      <div className="page-head">
-        <h1>{KIND[d.kind]} draft</h1>
-        <span className="badge">{d.status}</span>
-      </div>
+      <ModuleHeader title={`${KIND[d.kind]} draft`} tone="review" action={<span className="module-status">{d.status}</span>} />
       <section aria-label="Drafted by the AI assistant" className="box box-ai">
         <span className="label-ai">Drafted by the AI assistant ({d.created_by_agent}): check every line</span>
         {d.kind === "assignment" ? <AssignmentPayload p={d.payload as DraftAssignmentPayload} /> : <KeyPayload p={d.payload as DraftAnswerKeyPayload} />}
