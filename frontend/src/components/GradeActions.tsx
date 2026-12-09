@@ -31,7 +31,7 @@ export function GradeActions({ courseId, submissionId, assignmentTitle }: { cour
           </button>
         )}
       </div>
-      {sent && <p role="status">Appeal sent. Your instructor will review it; your grade only changes if they accept a change.</p>}
+      {sent && <p role="status">Appeal sent.</p>}
       {open && !sent && (
         <form
           aria-label="Appeal"

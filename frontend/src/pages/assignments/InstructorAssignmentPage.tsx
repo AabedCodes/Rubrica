@@ -36,7 +36,7 @@ export function InstructorAssignmentPage({ courseId, assignmentId }: { courseId:
     <section>
       <ModuleHeader
         title={a.title}
-        description={<>Due <time dateTime={a.due_at}>{formatDate(a.due_at)}</time></>}
+        meta={<>Due <time dateTime={a.due_at}>{formatDate(a.due_at)}</time></>}
         action={<span className="module-status">{published ? "Published" : "Draft"}</span>}
       />
       <section className="panel module-sheet" aria-label="Instructions">
@@ -58,8 +58,7 @@ export function InstructorAssignmentPage({ courseId, assignmentId }: { courseId:
       </section>
 
       <section className="panel module-sheet module-form" aria-label="Answer key editor">
-        <h2>Answer key</h2>
-        <p className="muted">Never shown to students (T-01). Objective criteria are marked by code against it (C20).</p>
+        <div className="panel-heading"><h2>Answer key</h2><span className="badge">Instructor only</span></div>
         <AnswerKeyEditor
           key={`key-${a.version}`}
           criteria={a.criteria}

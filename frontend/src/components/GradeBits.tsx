@@ -43,7 +43,7 @@ export function ReleasedGradeView({ grade }: { grade: ReleasedGrade }) {
       <h3>
         Grade: {grade.total} / {grade.max_total}
       </h3>
-      <p className="muted">Released {formatDate(grade.released_at)}. Your instructor approved this grade.</p>
+      <p className="muted">Released <time dateTime={grade.released_at}>{formatDate(grade.released_at)}</time></p>
       <ul className="grade-criteria" aria-label="Rubric results">
         {grade.criteria.map((c) => (
           <li key={c.criterion_id}>

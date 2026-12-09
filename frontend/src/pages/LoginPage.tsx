@@ -30,7 +30,7 @@ export function LoginPage() {
   if (state.status === "signed_in") return <Navigate to={next} replace />;
 
   return (
-    <AuthLayout title="Sign in to Rubrica" description="Use your Rubrica account to open your courses." intro>
+    <AuthLayout title="Sign in to Rubrica" intro>
       <form
         onSubmit={(event) => {
           event.preventDefault();

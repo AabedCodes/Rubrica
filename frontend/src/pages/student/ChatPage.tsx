@@ -42,15 +42,10 @@ export function ChatPage() {
 
   return (
     <section>
-      <ModuleHeader
-        title="Ask about the course"
-        tone="conversation"
-        description="Ask a question about course materials or the blog. The assistant can’t see other students’ work or share answer keys."
-      />
+      <ModuleHeader title="Ask about the course" tone="conversation" />
       <div className="chat-frame">
         {turns.length === 0 && !params.get("q") && (
-          <div className="chat-starters">
-            <h2>Start with a question</h2>
+          <div className="chat-starters" role="group" aria-label="Suggested questions">
             <div>
               {STARTERS.map((prompt) => (
                 <button key={prompt} type="button" disabled={Boolean(message.trim())} onClick={() => {

@@ -26,7 +26,7 @@ export function ManualQueuePage() {
   const { state } = useLoad(loader);
   return (
     <section>
-      <ModuleHeader title="Manual queue" tone="review" description="Open submissions that need to be graded by hand." />
+      <ModuleHeader title="Manual queue" tone="review" />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {state.status === "ok" && state.data.length === 0 && <p className="module-empty">The queue is empty.</p>}
@@ -95,7 +95,7 @@ export function ManualItemPage() {
       <ModuleHeader
         title={`${item.student.display_name}: ${item.assignment_title}`}
         tone="review"
-        description={<>Why it’s here: <strong>{REASONS[item.reason_code] ?? item.reason_code}</strong></>}
+        meta={REASONS[item.reason_code] ?? item.reason_code}
       />
       <div className="review-grid">
         <ExtractedTextView text={text} />

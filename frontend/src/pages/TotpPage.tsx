@@ -19,10 +19,7 @@ export function TotpPage() {
   if (state.status !== "totp_required") return <Navigate to="/login" replace />;
 
   return (
-    <AuthLayout
-      title="Enter your authenticator code"
-      description="Enter the six-digit code from your authenticator app to finish signing in."
-    >
+    <AuthLayout title="Enter your authenticator code">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -44,7 +41,7 @@ export function TotpPage() {
             className="auth-code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            aria-describedby="auth-description"
+            title="Enter six digits"
             pattern="[0-9]{6}"
             maxLength={6}
             required

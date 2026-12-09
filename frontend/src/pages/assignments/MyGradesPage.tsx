@@ -36,7 +36,7 @@ export function MyGradesPage() {
 
   return (
     <section>
-      <ModuleHeader title="My grades" tone="review" description="Scores and feedback appear after your instructor releases them." />
+      <ModuleHeader title="My grades" tone="review" />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {state.status === "ok" && state.data.length === 0 && <p className="module-empty">No assignments yet.</p>}

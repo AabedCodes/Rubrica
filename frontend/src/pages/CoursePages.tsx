@@ -91,7 +91,6 @@ export function HomePage() {
     <section className="dashboard">
       <header className="dashboard-head">
         <h1>{catalog ? "Your courses" : `Hello, ${auth.me.display_name}`}</h1>
-        <p className="muted">{catalog ? "Open a course to see its assignments and tools." : "Your courses and assignments in one place."}</p>
       </header>
       <nav aria-label="Dashboard views" className="workspace-tabs">
         <Link to="/" aria-current={!catalog ? "page" : undefined}>Overview</Link>

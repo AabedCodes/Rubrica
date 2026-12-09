@@ -17,7 +17,7 @@ export function NewAssignmentPage() {
 
   return (
     <section>
-      <ModuleHeader title="New assignment" description="The assignment starts as a draft. Add the rubric and answer key, then publish it." />
+      <ModuleHeader title="New assignment" />
       <form
         className="panel module-sheet module-form settings-panel"
         onSubmit={(event) => {

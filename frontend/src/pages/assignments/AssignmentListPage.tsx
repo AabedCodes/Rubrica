@@ -19,7 +19,6 @@ export function AssignmentListPage() {
     <section>
       <ModuleHeader
         title="Assignments"
-        description={isInstructor ? "Create assignments, manage drafts, and review grades." : "Open an assignment to see its instructions, rubric, and deadline."}
         action={isInstructor ? <Link className="button-link primary-link" to={`${base}/new`}>New assignment</Link> : undefined}
       />
       {state.status === "loading" && <p className="muted">Loading…</p>}

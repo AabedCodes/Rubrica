@@ -34,7 +34,7 @@ export function CourseSettingsPage() {
 
   return (
     <section>
-      <ModuleHeader title="Course settings" tone="review" description="Manage AI agent activity for this course." />
+      <ModuleHeader title="Course settings" tone="review" />
       <div className="panel module-sheet module-form settings-panel">
         <h2>AI agents</h2>
         {error !== null && <ErrorNotice error={error} />}

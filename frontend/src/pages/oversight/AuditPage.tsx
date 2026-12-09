@@ -69,7 +69,7 @@ export function AuditPage() {
 
   return (
     <section>
-      <ModuleHeader title="Audit log" tone="review" description="Filter recorded course actions and inspect the audit chain." />
+      <ModuleHeader title="Audit log" tone="review" />
       {alerts.map((a) => (
         <div key={a.id} className={`banner banner-alert severity-${a.severity}`} role="alert">
           <strong>Alert: {a.rule.replaceAll("_", " ")}</strong> ({a.severity}), {formatDate(a.created_at)}. {summary(a.details)}

@@ -35,7 +35,7 @@ export function BlogPage() {
 
   return (
     <section>
-      <ModuleHeader title="Course blog" tone="conversation" description="Read instructor posts and join the discussion." />
+      <ModuleHeader title="Course blog" tone="conversation" />
       {error !== null && <ErrorNotice error={error} />}
       {instructor && (
         <form

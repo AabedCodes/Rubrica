@@ -122,8 +122,9 @@ main:focus { outline: none; }
 .course-context a:hover { text-decoration: underline; }
 .course-context a:first-child { flex-shrink: 0; }
 
-.dashboard-head h1, .course-heading h1 { margin-bottom: 0.35rem; }
-.dashboard-head p, .course-heading p { margin: 0; }
+.dashboard-head h1 { margin-bottom: 0; }
+.course-heading h1 { margin-bottom: 0.35rem; }
+.course-heading p { margin: 0; }
 .workspace-tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--border); margin: 1.1rem 0 1.75rem; }
 .workspace-tabs a { position: relative; display: flex; align-items: center; min-height: 2.75rem; padding-bottom: 2px; color: var(--muted); font-weight: 610; text-decoration: none; }
 .workspace-tabs a:hover, .workspace-tabs a[aria-current] { color: var(--accent); }
@@ -185,7 +186,7 @@ main:focus { outline: none; }
   align-items: center;
   justify-content: space-between;
   gap: 1rem 1.5rem;
-  min-height: 10rem;
+  min-height: 8.25rem;
   margin-bottom: 1.4rem;
   padding: clamp(1.25rem, 3vw, 2.25rem);
   border-radius: 0.9rem;
@@ -196,7 +197,7 @@ main:focus { outline: none; }
 .module-heading-review { --module-ink: #312751; --module-light: #604791; --module-rule: #c2b0e7; --module-muted: #eee6ff; }
 .module-heading-copy { min-width: 0; max-width: 40rem; }
 .module-heading h1 { margin: 0; }
-.module-heading p { max-width: 56ch; margin: 0.55rem 0 0; color: var(--module-muted); }
+.module-heading-meta { margin: 0.55rem 0 0; color: var(--module-muted); }
 .module-heading-action { flex-shrink: 0; }
 .module-heading .button-link { min-height: 2.75rem; background: var(--surface); border-color: var(--surface); color: var(--module-ink); font-weight: 680; }
 .module-heading .button-link:hover { background: var(--module-muted); border-color: var(--module-muted); }
@@ -285,14 +286,13 @@ main:focus { outline: none; }
 }
 .auth-brand-panel {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   gap: 2rem;
   padding: clamp(2rem, 4vw, 4.5rem);
   background: var(--nav);
   color: white;
 }
 .auth-brand { flex-direction: row; justify-self: start; margin: 0; font-size: 1.25rem; }
-.auth-brand-caption { margin: 0; color: var(--nav-muted); font-size: 0.95rem; }
 .auth-chapter { position: relative; isolation: isolate; align-self: center; justify-self: center; width: min(100%, 21rem); aspect-ratio: 1; }
 .auth-chapter::before { content: ""; position: absolute; z-index: -1; inset: -10%; background: radial-gradient(ellipse, #39568a 0%, transparent 69%); opacity: 0.38; }
 .auth-paper {
@@ -325,8 +325,7 @@ main:focus { outline: none; }
 .auth-main { display: grid; place-items: center; padding: clamp(2rem, 6vw, 6rem); max-width: none; }
 .auth-page { width: min(100%, 25rem); }
 .auth-heading { margin-bottom: 2rem; }
-.auth-heading h1 { margin: 0 0 0.6rem; font-size: clamp(1.85rem, 3.25vw, 2.65rem); text-wrap: balance; }
-.auth-heading p { margin: 0; }
+.auth-heading h1 { margin: 0; font-size: clamp(1.85rem, 3.25vw, 2.65rem); text-wrap: balance; }
 .auth-page form { display: grid; gap: 1.1rem; }
 .auth-page label { gap: 0.4rem; margin: 0; font-size: 0.91rem; font-weight: 650; }
 .auth-page input {
@@ -554,14 +553,14 @@ label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
   .auth-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .auth-brand-panel { display: block; padding: 1.05rem var(--layout-gutter); }
   .auth-brand { width: fit-content; }
-  .auth-chapter, .auth-brand-caption { display: none; }
+  .auth-chapter { display: none; }
   .auth-main { align-items: start; padding: clamp(2.5rem, 10vh, 5rem) var(--layout-gutter) 2.5rem; }
   .gradebook th, .gradebook td { padding: 0.65rem 0.5rem; }
   .gradebook td:nth-child(2) { min-width: 7.5rem; }
   .gradebook .badge { overflow-wrap: normal; }
   .module-heading { align-items: start; flex-direction: column; justify-content: center; min-height: 0; }
   .module-heading-art { inset-inline-end: -3rem; opacity: 0.15; }
-  .module-heading p { font-size: 0.92rem; }
+  .module-heading-meta { font-size: 0.92rem; }
   .module-table :is(th, td) { padding: 0.7rem; }
   .assignment-title-link .work-mark { display: none; }
   .grade-summary { padding-block: 0.65rem; }

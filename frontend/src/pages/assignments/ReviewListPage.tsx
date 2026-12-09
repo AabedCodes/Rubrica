@@ -64,7 +64,7 @@ export function ReviewListPage() {
 
   return (
     <section>
-      <ModuleHeader title={`Review: ${assignment.title}`} tone="review" description="Run grading, inspect proposals, and approve scores for release." />
+      <ModuleHeader title={`Review: ${assignment.title}`} tone="review" />
       <div className="actions actions-left">
         <button
           type="button"
@@ -86,12 +86,11 @@ export function ReviewListPage() {
       {error !== null && <ErrorNotice error={error} />}
 
       {rows.length === 0 ? (
-        <p className="module-empty">No proposed grades yet. Start a grading run once students have submitted.</p>
+        <p className="module-empty">No proposed grades yet.</p>
       ) : (
         <>
           <p className="muted">
-            Flagged grades are listed first and can only be approved from their detail view. Approving releases the grade to the
-            student and needs your authenticator code.
+            Open flagged grades individually. Approval releases grades to students.
           </p>
           <ModuleTable label="Proposed grades">
             <table className="table review-table">

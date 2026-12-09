@@ -26,7 +26,7 @@ export function MaterialsPage() {
 
   return (
     <section>
-      <ModuleHeader title="Course materials" description="Published materials are searchable by this course’s AI agents. Review the extracted text and hidden-text markings before publishing." />
+      <ModuleHeader title="Course materials" />
       <form
         className="panel module-sheet module-form"
         aria-label="Upload material"
@@ -145,7 +145,7 @@ export function MaterialPage() {
       </p>
       <ModuleHeader
         title={m.title}
-        description={m.source_kind === "third_party" ? "Third-party source" : "Instructor material"}
+        meta={m.source_kind === "third_party" ? "Third-party source" : "Instructor material"}
         action={<span className="module-status">{m.status === "published" ? "Published" : "Not published"}</span>}
       />
       {text === null ? <p>{PARSE[m.parse_status]}</p> : <ExtractedTextView text={text} />}

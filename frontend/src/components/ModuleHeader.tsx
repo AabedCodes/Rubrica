@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 
 export function ModuleHeader({
   title,
-  description,
+  meta,
   action,
   tone = "course",
 }: {
   title: ReactNode;
-  description?: ReactNode;
+  meta?: ReactNode;
   action?: ReactNode;
   tone?: "course" | "conversation" | "review";
 }) {
@@ -15,7 +15,7 @@ export function ModuleHeader({
     <header className={`module-heading module-heading-${tone}`}>
       <div className="module-heading-copy">
         <h1>{title}</h1>
-        {description && <p>{description}</p>}
+        {meta && <p className="module-heading-meta">{meta}</p>}
       </div>
       {action && <div className="module-heading-action">{action}</div>}
       <div className="module-heading-art" aria-hidden="true"><span /><span /><span /></div>

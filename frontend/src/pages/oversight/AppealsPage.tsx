@@ -22,7 +22,7 @@ export function AppealsPage() {
 
   return (
     <section>
-      <ModuleHeader title="Appeals" tone="review" description="Review student appeals and decide whether a released grade should change." />
+      <ModuleHeader title="Appeals" tone="review" />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {state.status === "ok" && state.data.length === 0 && <p className="module-empty">No appeals.</p>}

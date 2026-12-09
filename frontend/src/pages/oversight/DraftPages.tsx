@@ -27,7 +27,7 @@ export function DraftsPage() {
   const { state } = useLoad(loader);
   return (
     <section>
-      <ModuleHeader title="Drafts from the AI assistant" tone="review" description="Review draft assignments, rubrics, and answer keys before accepting them." />
+      <ModuleHeader title="Drafts from the AI assistant" tone="review" />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {state.status === "ok" && state.data.length === 0 && <p className="module-empty">No drafts.</p>}

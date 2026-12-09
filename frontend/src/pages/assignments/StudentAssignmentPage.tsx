@@ -31,7 +31,7 @@ export function StudentAssignmentPage({ assignmentId }: { assignmentId: string }
 
   return (
     <section>
-      <ModuleHeader title={a.title} description={<>Due <time dateTime={a.due_at}>{formatDate(a.due_at)}</time></>} />
+      <ModuleHeader title={a.title} meta={<>Due <time dateTime={a.due_at}>{formatDate(a.due_at)}</time></>} />
       <div className="assignment-workspace">
         <div className="assignment-brief">
           <section className="panel module-sheet" aria-label="Instructions">
@@ -80,8 +80,8 @@ function SubmissionSummary({ assignment, mine }: { assignment: Assignment; mine:
       <h2>Submitted</h2>
       <p className="muted">
         Submitted {formatDate(mine.submitted_at)}
-        {mine.file_name ? `, with file ${mine.file_name}` : ""}.{" "}
-        {mine.grade ? "" : "Your grade appears here once your instructor releases it."}
+        {mine.file_name ? `, with file ${mine.file_name}` : ""}
+        {!mine.grade && <> · <span className="badge badge-flag">Awaiting release</span></>}
       </p>
       {assignment.criteria
         .filter((c) => c.kind === "objective")
