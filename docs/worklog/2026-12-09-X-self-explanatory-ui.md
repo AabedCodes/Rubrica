@@ -10,6 +10,7 @@
 ## What was done
 
 - Removed generic subtitles and helper text from sign-in, dashboard, and course-module headers.
+- Removed the mock API banner. The browser tab identifies the mock preview as `Rubrica · Demo`.
 - Kept factual header metadata such as assignment due dates, material provenance, and queue reasons. Replaced the waiting-for-grade explanation with a short status badge.
 - Recorded the self-explanatory UI copy principle in `PRODUCT.md`.
 
@@ -32,6 +33,7 @@ None. No routes, authorization behavior, or dependencies changed.
 
 - `make lint`, `make test`, `make e2e`, and the Docker production build passed. The local test run had 113 frontend passes, 250 Python passes, 285 Python skips, and three Chromium tests.
 - Desktop and phone Chromium checks covered module headers, assignment deadlines and release status, and the AI-pause warning. The Impeccable detector returned no findings.
+- Verified mock instructor sign-in and navigation at phone width with the banner removed. The live stack still shows `Rubrica` in the tab.
 
 ## Open items
 

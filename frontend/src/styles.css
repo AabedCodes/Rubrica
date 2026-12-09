@@ -61,7 +61,6 @@ input, select {
 label { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; }
 
 .banner { padding: 0.5rem 1rem; font-size: 0.9rem; }
-.banner-mock { background: var(--warn-bg); border-bottom: 1px solid var(--warn-border); }
 
 .app { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); min-height: 100dvh; }
 .workspace { min-width: 0; }

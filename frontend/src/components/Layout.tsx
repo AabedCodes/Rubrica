@@ -15,7 +15,7 @@ export function useCourseDirectory() {
   return useOutletContext<CourseDirectory>();
 }
 
-export function Layout({ mockMode }: { mockMode: boolean }) {
+export function Layout() {
   const { api, state, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -49,11 +49,6 @@ export function Layout({ mockMode }: { mockMode: boolean }) {
         </ul>
       </nav>
       <div className="workspace">
-        {mockMode && (
-          <div className="banner banner-mock" role="status">
-            Mock API: every response is canned test data (src/mocks/). Not connected to the backend.
-          </div>
-        )}
         <header className="topbar">
           <CourseSwitcher state={courses.state} currentCourseId={courseId} />
           <div className="user">

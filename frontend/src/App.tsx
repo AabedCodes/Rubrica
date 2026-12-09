@@ -62,7 +62,7 @@ function RequireRole({ roles, children }: { roles: readonly Role[]; children: Re
   return children;
 }
 
-export function AppRoutes({ mockMode = false }: { mockMode?: boolean }) {
+export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -70,7 +70,7 @@ export function AppRoutes({ mockMode = false }: { mockMode?: boolean }) {
       <Route
         element={
           <RequireAuth>
-            <Layout mockMode={mockMode} />
+            <Layout />
           </RequireAuth>
         }
       >
@@ -118,11 +118,11 @@ export function AppRoutes({ mockMode = false }: { mockMode?: boolean }) {
   );
 }
 
-export function App({ api, mockMode = false }: { api: ApiClient; mockMode?: boolean }) {
+export function App({ api }: { api: ApiClient }) {
   return (
     <AuthProvider api={api}>
       <ReauthProvider api={api}>
-        <AppRoutes mockMode={mockMode} />
+        <AppRoutes />
       </ReauthProvider>
     </AuthProvider>
   );

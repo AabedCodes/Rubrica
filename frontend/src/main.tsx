@@ -7,6 +7,8 @@ import "./styles.css";
 
 const MOCK_MODE = import.meta.env.MODE === "mock";
 
+if (MOCK_MODE) document.title = "Rubrica · Demo";
+
 async function transport(): Promise<Transport | undefined> {
   // MOCK(E4): remove once the real identity routes are on main. In a normal
   // build MODE is "production", so this branch and the mock module are dropped
@@ -26,7 +28,7 @@ transport().then((t) => {
   createRoot(root).render(
     <StrictMode>
       <BrowserRouter>
-        <App api={api} mockMode={MOCK_MODE} />
+        <App api={api} />
       </BrowserRouter>
     </StrictMode>,
   );
