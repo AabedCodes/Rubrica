@@ -112,7 +112,7 @@ Sign both in before you start.
 |---|---|
 | Lab 3 grades, Mailpit email, approvals, publishing, pause and resume, new audit rows, Lina's appeal, quiz submission | **Live**, made during the demo |
 | Grader scores | The scripted test model: half marks, full marks for the T-04 marker |
-| Chat replies | Claude (`claude-opus-5-5`) with `CHAT_LLM_PROVIDER=anthropic`; otherwise the test model, which stitches the retrieved passages into a long answer and says it is scripted. Retrieval and sources are real either way |
+| Chat replies | Claude Sonnet 5.5 by default with `CHAT_LLM_PROVIDER=anthropic`. The test model stitches retrieved passages into a reply and labels it as scripted. Retrieval, sources and the answer-key check run in either mode. |
 | Lab 1 and Lab 2 grades, appeals, drafts, queue, alerts | Seeded by `seed/showcase.py` |
 | Audit rows from before the demo | Seeded through the real audit library, so the chain is genuine. They carry `args.fixture = "showcase"` and are timestamped at seed time |
 
@@ -134,7 +134,7 @@ read -rs "KEY?Anthropic API key: " && printf '%s' "$KEY" > secrets/llm_api_key &
 CHAT_LLM_PROVIDER=anthropic DEMO_SKIP_2FA=1 WEB_PORT=8090 make up
 ```
 
-Only the chat agent uses it; grading stays scripted. Traffic goes through `llm-proxy`, which allows only `api.anthropic.com`. Each answer costs roughly $0.02–0.10 on Claude Opus 5.5, and every turn is limited by the course's daily token budget.
+Only the chat agent uses the key in this configuration, and grading stays scripted. Traffic goes through `llm-proxy`, which allows only `api.anthropic.com`. Use `LLM_MODEL_CHAT` and `LLM_EFFORT_CHAT` to override the chat defaults. The course's daily token budget still applies.
 
 ## Accounts
 

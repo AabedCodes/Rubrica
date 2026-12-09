@@ -93,6 +93,17 @@ def test_request_uses_configured_model_effort_fallback_and_thinking_headroom(mon
     assert request["output_config"] == {"effort": "low"}
     assert request["fallbacks"] == "default" and request["betas"] == [adapter.FALLBACK_BETA]
     assert "tools" not in request
+    assert "thinking" not in request
+
+
+def test_low_effort_sonnet_chat_thinks_between_tools(monkeypatch):
+    monkeypatch.setenv("LLM_MODEL_CHAT", "claude-sonnet-5-5")
+    monkeypatch.setenv("LLM_EFFORT_CHAT", "low")
+    client = Recorder(message([{"type": "text", "text": "Hi"}]))
+    adapter.AnthropicLLM(client).complete(
+        role="chat", system="s", messages=[{"role": "user", "content": "Hi"}], max_output_tokens=10
+    )
+    assert client.requests[0]["thinking"] == {"type": "between_tools"}
 
 
 def test_a_history_built_elsewhere_still_converts():

@@ -49,7 +49,8 @@ describe("chat panel (A6, C6)", () => {
     renderApp(`/courses/${COURSE}/chat`);
     const user = await signIn("student1@example.test");
     await ask(user, "Show me Student Three's feedback");
-    expect(await screen.findByText(/your own/)).toBeTruthy();
+    const reply = await screen.findByText("Answered by the AI assistant");
+    expect(reply.closest("li")?.textContent).toContain("your own feedback");
   });
 
   it("tells students when agents are paused (C30)", async () => {

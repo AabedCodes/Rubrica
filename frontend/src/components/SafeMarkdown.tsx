@@ -14,6 +14,7 @@
  * Every model-written string in the app goes through this component or is
  * shown as plain text. Never use dangerouslySetInnerHTML (ESLint fails on it).
  */
+import type { Element, Root } from "hast";
 import ReactMarkdown, { type Components, type UrlTransform } from "react-markdown";
 
 /** Elements Markdown may produce. Anything else is unwrapped to its text. */
@@ -25,6 +26,33 @@ export const ALLOWED_ELEMENTS: readonly string[] = [
 ];
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:"]);
+const REVEAL_ELEMENTS = new Set(["br", "hr", "img"]);
+
+/** Wrap parsed words for chat playback. Raw Markdown never becomes visible mid-reply. */
+function markReplyParts(wordsPerPart: number) {
+  function visit(parent: Root | Element) {
+    for (let index = parent.children.length - 1; index >= 0; index--) {
+      const child = parent.children[index];
+      if (child?.type === "element") {
+        if (REVEAL_ELEMENTS.has(child.tagName)) child.properties.dataChatPart = "";
+        visit(child);
+      } else if (child?.type === "text" && child.value.trim()) {
+        const words = child.value.match(/\s*\S+\s*/gu) ?? [];
+        const parts: Element[] = [];
+        for (let offset = 0; offset < words.length; offset += wordsPerPart) {
+          parts.push({
+            type: "element",
+            tagName: "span",
+            properties: { dataChatPart: "" },
+            children: [{ type: "text", value: words.slice(offset, offset + wordsPerPart).join("") }],
+          });
+        }
+        parent.children.splice(index, 1, ...parts);
+      }
+    }
+  }
+  return visit;
+}
 
 function parseUrl(value: string): URL | null {
   try {
@@ -50,6 +78,7 @@ export function allowedHref(href: string | undefined, allowedHosts: ReadonlySet<
 
 export interface SafeMarkdownProps {
   text: string;
+  markChatWords?: boolean;
   /**
    * Hosts whose links stay clickable. Defaults to our own host only.
    * TODO(A6): add course-approved hosts once there is a place to configure them.
@@ -57,11 +86,13 @@ export interface SafeMarkdownProps {
   allowedHosts?: readonly string[];
 }
 
-export function SafeMarkdown({ text, allowedHosts }: SafeMarkdownProps) {
+export function SafeMarkdown({ text, allowedHosts, markChatWords }: SafeMarkdownProps) {
   const hosts = new Set(allowedHosts ?? [window.location.host]);
 
   const components: Components = {
-    img: ({ alt }) => <span className="removed">[image removed{alt ? `: ${alt}` : ""}]</span>,
+    img: ({ alt, node }) => (
+      <span className="removed" data-chat-part={node?.properties.dataChatPart}>[image removed{alt ? `: ${alt}` : ""}]</span>
+    ),
     a: ({ href, children }) => {
       const ok = allowedHref(href, hosts);
       return ok ? (
@@ -80,10 +111,11 @@ export function SafeMarkdown({ text, allowedHosts }: SafeMarkdownProps) {
     <div className="safe-markdown">
       <ReactMarkdown
         skipHtml
-        allowedElements={ALLOWED_ELEMENTS}
+        allowedElements={markChatWords ? [...ALLOWED_ELEMENTS, "span"] : ALLOWED_ELEMENTS}
         unwrapDisallowed
         urlTransform={safeUrlTransform}
         components={components}
+        rehypePlugins={markChatWords ? [[markReplyParts, Math.max(1, Math.ceil(text.length / 2200))]] : undefined}
       >
         {text}
       </ReactMarkdown>

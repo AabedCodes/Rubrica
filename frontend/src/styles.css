@@ -618,7 +618,18 @@ label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
 /* C6: long answers, attachments and the assistant window. */
 .chat > li.chat-ai:not(.chat-waiting) { max-width: 100%; width: 100%; padding: 0.9rem 1.1rem; }
 .chat-reply-reveal { display: flow-root; }
-.chat-reply-reveal[data-revealing] { overflow: clip; }
+.chat-reply-reveal[data-revealing] > .badges,
+.chat-reply-reveal[data-revealing] .chat-answer :is(a, p, pre, blockquote, ul, ol, li, h1, h2, h3, h4, h5, h6):not(:has([data-chat-part]:not([hidden]))) {
+  display: none;
+}
+.chat-reply-reveal [data-chat-caret]::after {
+  content: "";
+  position: absolute;
+  inline-size: 2px;
+  block-size: 0.9em;
+  margin-block-start: 0.28em;
+  background: #26676c;
+}
 .chat-answer { line-height: 1.62; }
 .chat-answer h1, .chat-answer h2, .chat-answer h3 { margin: 1.1rem 0 0.45rem; line-height: 1.3; color: #133a40; }
 .chat-answer h1 { font-size: 1.3rem; }

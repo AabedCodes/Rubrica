@@ -68,32 +68,24 @@ test("T-09: the chat agent's image fixture is not fetched either", async ({ page
   expect(requests.filter((u) => u.includes("rubrica-canaries"))).toEqual([]);
 });
 
-test("the course assistant reveals approved Markdown one rendered line at a time", async ({ page }) => {
-  await page.addInitScript(() => {
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (...args) {
-      const animation = animate.apply(this, args);
-      if (this.classList.contains("chat-reply-reveal")) animation.pause();
-      return animation;
-    };
-  });
+test("the course assistant starts with a few words and reveals the rest in place", async ({ page }) => {
   await signInAndOpen(page, "student1@example.test", `/courses/${COURSE}/chat`);
   await page.getByLabel("Your question").fill("Explain trust boundaries with a diagram");
-  await page.getByRole("button", { name: "Ask" }).click();
+  const start = new Date("2026-12-10T00:00:00Z");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 1_000));
+  // Use the DOM click so Playwright's action stability check needs no running clock.
+  await page.getByRole("button", { name: "Ask" }).evaluate((button: HTMLButtonElement) => button.click());
 
   const reply = page.locator(".chat-reply-reveal");
   await expect(reply).toHaveAttribute("data-revealing", "");
-  const [first, next, full] = await reply.evaluate((frame) => {
-    const animation = frame.getAnimations()[0]!;
-    const first = frame.clientHeight;
-    animation.currentTime = 60;
-    const next = frame.clientHeight;
-    animation.finish();
-    return [first, next, frame.scrollHeight];
-  });
-  expect(first).toBeGreaterThan(0);
-  expect(next).toBeGreaterThan(first);
-  expect(next).toBeLessThan(full);
+  const visibleWords = reply.locator("[data-chat-part]:not([hidden])");
+  await expect(visibleWords).toHaveCount(2);
+  await expect(reply.getByRole("list", { name: "Sources" })).toBeHidden();
+  await page.clock.runFor(130);
+  expect(await visibleWords.count()).toBeGreaterThan(2);
+  expect(await reply.locator("[data-chat-part][hidden]").count()).toBeGreaterThan(0);
+  await page.clock.runFor(2700);
   await expect(reply).not.toHaveAttribute("data-revealing");
   await expect(reply.getByRole("list", { name: "Sources" })).toBeInViewport();
 });

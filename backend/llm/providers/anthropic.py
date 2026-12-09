@@ -98,6 +98,9 @@ class AnthropicLLM:
             "betas": [FALLBACK_BETA],
             "fallbacks": "default",
         }
+        if role == "chat" and model == "claude-sonnet-5-5" and effort == "low":
+            # Start the first tool call promptly while retaining reasoning after tool results.
+            request["thinking"] = {"type": "between_tools"}
         if tools:
             request["tools"] = [
                 {"name": t.name, "description": t.description, "input_schema": t.input_schema}

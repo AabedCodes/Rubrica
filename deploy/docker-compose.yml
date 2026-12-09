@@ -129,6 +129,8 @@ services:
       LLM_FAKE_SCRIPT: chat_demo    # only read when LLM_PROVIDER=fake
       # CHAT_LLM_PROVIDER=anthropic gives the chat a real model while grading stays scripted.
       LLM_PROVIDER: ${CHAT_LLM_PROVIDER:-${LLM_PROVIDER:-fake}}
+      LLM_MODEL: ${LLM_MODEL_CHAT:-${LLM_MODEL:-claude-sonnet-5-5}}
+      LLM_EFFORT: ${LLM_EFFORT_CHAT:-${LLM_EFFORT:-low}}
     secrets:
       - service_auth_web
       - llm_api_key

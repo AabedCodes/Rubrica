@@ -3,7 +3,6 @@ import { useParams, useSearchParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { ModuleHeader } from "../../components/ModuleHeader";
-import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { studentRoutes } from "../../endpoints";
 import type { ChatAttachment, ChatResponse, ChatSource } from "../../types/student";
 import { ReplyReveal } from "./ReplyReveal";
@@ -132,8 +131,7 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
           ) : t.response.reply ? (
             <li key={i} className="chat-ai">
               <span className="label-ai">Answered by the AI assistant</span>
-              <ReplyReveal>
-                <div className="chat-answer"><SafeMarkdown text={t.response.reply.text} /></div>
+              <ReplyReveal text={t.response.reply.text}>
                 {t.response.reply.sources.length > 0 && (
                   <ul className="badges" aria-label="Sources">
                     {t.response.reply.sources.map((s, j) => (
