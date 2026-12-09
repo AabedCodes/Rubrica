@@ -179,6 +179,39 @@ def test_c04_material_is_read_before_it_is_published(course):
     assert course.teacher.request("POST", f"{course.base}/materials", form=bad).status == 400
 
 
+def test_t27_students_open_only_published_material_as_the_uploaded_pdf(course):
+    """The material viewer (migration 0019): instructors see pending PDFs, students don't."""
+    form = {"title": "Slides: week 1", "source_kind": "instructor", "file": PDF}
+    up = course.teacher.request("POST", f"{course.base}/materials", form=form).json
+    file, library = f"/materials/{up['id']}/file", f"{course.base}/library"
+
+    shown = course.teacher.get(file)
+    assert (shown.status, shown.header("content-type"), shown.body) == (200, "application/pdf", PDF)
+    assert shown.header("content-security-policy") == "frame-ancestors 'self'"
+    assert shown.header("content-disposition") == 'inline; filename="Slides week 1.pdf"'
+    assert course.alice.get(file).error == "not_found"  # pending: not even its existence
+    assert up["id"] not in str(course.alice.get(library).json)
+
+    course.world._patch.setenv("DB_ROLE", "rubrica_ingest")
+    index_material(
+        material_id=UUID(up["id"]),
+        course_id=course.world.ids["course1"],
+        source=PDF,
+        result={"text": "Synthetic slide text.", "has_text_layer": True},
+        embed=lambda _text: VECTOR,
+    )
+    course.teacher.reauth()
+    assert course.teacher.post(f"/materials/{up['id']}/publish").json["status"] == "published"
+    listed = next(m for m in course.alice.get(library).json if m["id"] == up["id"])
+    assert (listed["status"], listed["has_file"]) == ("published", True)
+    assert course.alice.get(file).body == PDF
+
+    (course.files / up["id"]).write_bytes(b"%PDF-1.7 swapped on the volume")
+    assert course.alice.get(file).error == "not_found"  # no longer matches the stored hash
+    assert course.teacher.get(f"{course.base}/library").status == 200
+    assert course.alice.get(f"/materials/{UUID(int=1)}/file").error == "not_found"
+
+
 def test_d7_blog(course):
     posts = f"{course.base}/blog/posts"
     post = course.teacher.post(posts, {"body": "Synthetic post"}).json

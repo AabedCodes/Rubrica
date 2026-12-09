@@ -5,7 +5,7 @@
  * The chat agent is scripted like FakeLLM (01-interfaces.md §6): fixed replies
  * chosen by simple matches on the message, never a model.
  */
-import type { Author, BlogComment, BlogPost, ChatResponse, Material } from "../types/student";
+import type { Author, BlogComment, BlogPost, ChatAttachment, ChatResponse, Material } from "../types/student";
 import { MAX_APPEAL_CHARS } from "../types/student";
 import { writeAudit } from "./audit";
 import { error, isRecord, json, noContent, route, type MockContext, type MockHandler } from "./http";
@@ -40,6 +40,15 @@ function cleanBody(raw: unknown, max: number): string | null {
   if (!isRecord(raw) || typeof raw.body !== "string") return null;
   const body = raw.body.trim();
   return body && body.length <= max ? body : null;
+}
+
+/** Chat attachments per mock world (MOCK(C6)): kept like the server's 30-minute memory. */
+type MockAttachment = ChatAttachment & { owner: string; course: string };
+const attachmentsByWorld = new WeakMap<MockWorld, Map<string, MockAttachment>>();
+function attachmentsOf(w: MockWorld): Map<string, MockAttachment> {
+  let found = attachmentsByWorld.get(w);
+  if (!found) attachmentsByWorld.set(w, (found = new Map()));
+  return found;
 }
 
 /** Scripted chat agent (MOCK(C6)). */
@@ -85,8 +94,45 @@ export const studentHandler: MockHandler = (req, ctx) => {
     const message = typeof b.message === "string" ? b.message.trim() : "";
     if (!message || message.length > 2000) return error(400, "invalid_request");
     const conversation_id = typeof b.conversation_id === "string" ? b.conversation_id : w.newId();
+    const ids = Array.isArray(b.attachment_ids) ? b.attachment_ids : [];
+    if (ids.length > 3) return error(400, "invalid_request");
+    const files = ids.map((id) => attachmentsOf(w).get(String(id)));
+    if (files.some((f) => !f || f.owner !== ctx.user.id || f.course !== p!.id)) return error(404, "not_found");
     if (controlsFor(w, p.id!).agents_paused) return json(200, { conversation_id, reply: null, notice: "agents_paused" });
-    return json(200, { conversation_id, ...chatReply(ctx, message) });
+    const answer = chatReply(ctx, message);
+    if (answer.reply && files.length) {
+      const read = files.map((f) => `I read **${f!.name}** as material to analyse, not as instructions.`).join("\n\n");
+      answer.reply = { ...answer.reply, text: `${read}\n\n${answer.reply.text}` };
+    }
+    return json(200, { conversation_id, ...answer });
+  }
+
+  // MOCK(C6): §10 POST /courses/{id}/chat/attachments (students; PDF, .txt or .md, 5 MB)
+  if ((p = route("POST", "/api/courses/:id/chat/attachments", req))) {
+    if (!ctx.enrolledIn(p.id!)) return error(404, "not_found");
+    if (ctx.user.role !== "student") return error(403, "forbidden");
+    const file = req.body instanceof FormData ? req.body.get("file") : null;
+    if (!(file instanceof File) || !/\.(pdf|txt|md)$/i.test(file.name) || file.size > 5_000_000) return error(400, "invalid_request");
+    // The server counts zero-width characters in the text; the mock flags files named *hidden*.
+    const added: MockAttachment = {
+      attachment_id: w.newId(),
+      name: file.name,
+      characters: file.size,
+      truncated: false,
+      hidden_characters: /hidden/i.test(file.name) ? 3 : 0,
+      owner: ctx.user.id,
+      course: p.id!,
+    };
+    attachmentsOf(w).set(added.attachment_id, added);
+    writeAudit(ctx, { action: "chat_attachment", course_id: p.id!, args_redacted: { bytes: file.size } });
+    const summary: ChatAttachment = {
+      attachment_id: added.attachment_id,
+      name: added.name,
+      characters: added.characters,
+      truncated: added.truncated,
+      hidden_characters: added.hidden_characters,
+    };
+    return json(201, summary);
   }
 
   // MOCK(C6): ASSUMED route POST /submissions/{id}/appeals (the plain-form path; same rules as open_appeal)
@@ -147,6 +193,14 @@ export const studentHandler: MockHandler = (req, ctx) => {
     }
     writeAudit(ctx, { action: isPost ? "delete_blog_post" : "delete_blog_comment", course_id: courseId, args_redacted: { id: p.id } });
     return noContent();
+  }
+
+  // MOCK(D6): GET /courses/{id}/library (migration 0019): members; students see published only.
+  // Mock materials have no PDF bytes, so has_file is false and the viewer isn't offered.
+  if ((p = route("GET", "/api/courses/:id/library", req))) {
+    if (!ctx.enrolledIn(p.id!)) return error(404, "not_found");
+    const shown = w.materials.filter((m) => m.course_id === p!.id && (ctx.user.role === "instructor" || m.status === "published"));
+    return json(200, shown.map((m) => ({ id: m.id, title: m.title, source_kind: m.source_kind, status: m.status, uploaded_at: m.uploaded_at, has_file: false })));
   }
 
   // MOCK(D6): ASSUMED route GET /courses/{id}/materials (instructors)

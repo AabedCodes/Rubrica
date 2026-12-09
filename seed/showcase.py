@@ -780,6 +780,34 @@ def _cs330(conn: Connection, seeded: dict) -> None:
 # ---------------------------------------------------------------- budget, alerts, audit
 
 
+def _os210(conn: Connection, seeded: dict) -> None:
+    """A third course with no seeded material: scripts/upload_materials.py fills it from a
+    folder of slides on the presenter's machine, through the real upload and parser path."""
+    teacher, helper = seeded["teacher"], seeded["helper"]
+    course = _course(conn, "os210", "OS210", "Operating Systems")
+    _enroll(conn, course, teacher, "instructor")
+    _enroll(conn, course, helper, "instructor")
+    for _, (student, _) in list(seeded["people"].items())[:16]:
+        _enroll(conn, course, student, "student")
+    _post(
+        conn,
+        course,
+        teacher,
+        "os210-welcome",
+        "Welcome to OS210. Slides for each chapter are under Materials; ask the course "
+        "assistant if a concept from the slides is unclear.",
+        at(9, 4, 9),
+        [
+            (
+                seeded["people"]["demo-student"][0],
+                "Will the threads chapter be on the midterm?",
+                90,
+            ),
+            (teacher, "Yes, Chapter 4 Parts I and II.", 140),
+        ],
+    )
+
+
 def _operations(conn: Connection, seeded: dict) -> None:
     course = seeded["course"]
     _add(
@@ -1122,6 +1150,7 @@ def seed(conn: Connection) -> dict:
     seeded = _sec440(conn)
     _drafts(conn, seeded)
     _cs330(conn, seeded)
+    _os210(conn, seeded)
     _operations(conn, seeded)
     seeded["audit_rows"] = _audit(conn, seeded)
     return seeded

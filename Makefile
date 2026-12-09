@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.yml
 UV      := uv run --project backend --frozen
 
-.PHONY: help secrets up down logs ps seed seed-demo demo-reset totp test lint verify verify-live sbom scan affected pins frontend-lint frontend-test e2e test-db-up test-db-down
+.PHONY: help secrets up down logs ps seed seed-demo demo-reset upload-slides totp test lint verify verify-live sbom scan affected pins frontend-lint frontend-test e2e test-db-up test-db-down
 
 # Front end (A1). Runs only once `npm ci` has been run in frontend/, so members
 # without Node can still use `make lint` and `make test` for the Python side.
@@ -37,10 +37,16 @@ seed-demo: seed ## Load the showcase course for a live demo (docs/demo-script.md
 	$(COMPOSE) run --build --rm -T migrate python -m seed.showcase
 	$(COMPOSE) run --build --rm -T --no-deps ingestion python -m seed.showcase_index
 
-demo-reset: ## Wipe the LOCAL database and reload the showcase; run `make totp` afterwards
+demo-reset: ## Wipe the LOCAL database and reload the showcase (uploaded slides too: re-upload)
 	$(COMPOSE) down --volumes
 	$(COMPOSE) up --build --detach --wait
 	$(MAKE) seed-demo
+
+WEB_PORT ?= 8080
+
+upload-slides: ## Upload PDFs as material: make upload-slides COURSE=SEC440 SLIDES=<folder> [PENDING=W6L1]
+	python3 scripts/upload_materials.py --base http://127.0.0.1:$(WEB_PORT) --course "$(COURSE)" \
+	  $(if $(PENDING),--keep-pending "$(PENDING)") "$(SLIDES)"
 
 totp: ## Create TOTP keys for demo instructors, shown once; EMAIL=<address> replaces one
 	$(COMPOSE) run --rm -T migrate python -m backend.identity.setup_totp $(EMAIL)

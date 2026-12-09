@@ -27,7 +27,7 @@ from backend.db.session import SessionContext, session
 from backend.identity import limits, sessions, tokens
 from backend.identity.limits import FixedWindow
 from backend.identity.passwords import verify_password
-from backend.identity.totp import verify_code
+from backend.identity.totp import demo_skips_second_factor, verify_code
 
 router = APIRouter()
 SYSTEM = SessionContext("system")
@@ -105,12 +105,23 @@ def login(body: Login, request: Request, response: Response) -> dict[str, str]:
         raise _deny("login", user.id if user else None, "invalid_credentials")
     limits.passwords_by_account.clear(email)
     limits.by_ip.give_back(ip)
-    if user.role == "instructor":  # C27: no session until /auth/totp
+    skipped = user.role == "instructor" and demo_skips_second_factor()
+    if user.role == "instructor" and not skipped:  # C27: no session until /auth/totp
         set_cookie(response, PENDING_COOKIE, sessions.seal_pending(user.id))
         return {"status": "totp_required"}
     with session(ROLE, SYSTEM) as db:
         _sign_in(db, response, user.id, session_id(request))
-        _audit(db, "login", user.id)
+        if skipped:  # local demo switch: recorded as a skip, not a passed check
+            audit.append(
+                db,
+                actor_kind="user",
+                actor_id=str(user.id),
+                action="login_totp",
+                decision="allowed",
+                reason_code="demo_2fa_skipped",
+            )
+        else:
+            _audit(db, "login", user.id)
     return {"status": "ok"}
 
 

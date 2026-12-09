@@ -41,7 +41,7 @@ describe("app shell (A1)", () => {
     const nav = screen.getByRole("navigation", { name: "Course" });
     expect(within(nav).getByRole("link", { name: "My grades" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).toBeNull();
-    expect(within(nav).queryByRole("link", { name: "Materials" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Materials" })).toBeTruthy(); // published only (0019)
   });
 
   it("shows a student 'Not available' for an instructor-only screen", async () => {

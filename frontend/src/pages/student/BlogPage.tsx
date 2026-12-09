@@ -6,7 +6,7 @@ import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { UserAvatar } from "../../components/UserAvatar";
 import { studentRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
-import type { Author } from "../../types/student";
+import type { Author, BlogComment } from "../../types/student";
 
 /** Who wrote it, in words (plan A6): student comments are visibly marked as such (TB-5). */
 export function authorLabel(a: Author, kind: "post" | "comment"): string {
@@ -109,23 +109,10 @@ export function BlogPage() {
               )} />
               <div className="blog-message-text"><SafeMarkdown text={post.body} /></div>
             </div>
-            {post.comments.length > 0 && (
-              <div className="blog-replies">
-                <h2>{post.comments.length} {post.comments.length === 1 ? "reply" : "replies"}</h2>
-                <ul className="blog-reply-list" role="list" aria-label="Replies">
-                  {post.comments.map((comment) => (
-                    <li className="blog-message" key={comment.id} aria-label={`Comment by ${comment.author.display_name}`}>
-                      <PostMeta author={comment.author} createdAt={comment.created_at} kind="comment" action={instructor && (
-                        <button className="board-button board-moderate" type="button" aria-label="Delete comment" onClick={() => void act(() => studentRoutes(api).deleteComment(comment.id))}>
-                          Delete<span className="board-moderation-subject"> comment</span>
-                        </button>
-                      )} />
-                      <div className="blog-message-text"><SafeMarkdown text={comment.body} /></div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <Replies
+              comments={post.comments}
+              onDelete={instructor ? (id) => void act(() => studentRoutes(api).deleteComment(id)) : undefined}
+            />
             <CommentForm onSubmit={(body) => act(() => studentRoutes(api).comment(post.id, body))} />
           </article>
         ))}
@@ -133,9 +120,59 @@ export function BlogPage() {
   );
 }
 
-function PostMeta({ author, createdAt, kind, action }: { author: Author; createdAt: string; kind: "post" | "comment"; action?: ReactNode }) {
+/** How many of the latest replies show before "View earlier replies". */
+export const REPLIES_SHOWN = 2;
+
+/**
+ * Replies as a thread, like on social media: the latest few show, the rest fold behind
+ * "View N earlier replies". Every reply still carries its author label (TB-5).
+ */
+function Replies({ comments, onDelete }: { comments: BlogComment[]; onDelete?: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  if (comments.length === 0) return null;
+  const hidden = comments.length - REPLIES_SHOWN;
+  const shown = open || hidden <= 0 ? comments : comments.slice(-REPLIES_SHOWN);
+  return (
+    <div className="blog-replies">
+      {hidden > 0 && (
+        <button className="blog-toggle" type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)}>
+          {open ? "Hide earlier replies" : `View ${hidden} earlier ${hidden === 1 ? "reply" : "replies"}`}
+        </button>
+      )}
+      <ul id={listId} className="blog-reply-list" role="list" aria-label="Replies">
+        {shown.map((comment) => (
+          <li className="blog-reply" key={comment.id} aria-label={`Comment by ${comment.author.display_name}`}>
+            <UserAvatar name={comment.author.display_name} />
+            <div className="blog-reply-body">
+              <div className="blog-bubble">
+                <strong>{comment.author.display_name}</strong>
+                <div className="blog-message-text"><SafeMarkdown text={comment.body} /></div>
+              </div>
+              <div className="blog-meta">
+                <span className="blog-role">{authorLabel(comment.author, "comment")}</span>
+                <time dateTime={comment.created_at}>{when(comment.created_at)}</time>
+                {onDelete && (
+                  <button className="board-button board-moderate" type="button" aria-label="Delete comment" onClick={() => onDelete(comment.id)}>
+                    Delete<span className="board-moderation-subject"> comment</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function when(createdAt: string): string {
   const date = new Date(createdAt);
-  const timestamp = Number.isNaN(date.getTime()) ? createdAt : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(date.getTime()) ? createdAt : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+function PostMeta({ author, createdAt, kind, action }: { author: Author; createdAt: string; kind: "post" | "comment"; action?: ReactNode }) {
+  const timestamp = when(createdAt);
   return (
     <header className="blog-author">
       <UserAvatar name={author.display_name} />
@@ -169,7 +206,7 @@ function CommentForm({ onSubmit }: { onSubmit: (body: string) => Promise<boolean
     >
       <label>
         Your comment
-        <textarea rows={2} maxLength={2000} value={body} readOnly={posting} onChange={(e) => setBody(e.target.value)} />
+        <textarea rows={1} maxLength={2000} placeholder="Write a reply…" value={body} readOnly={posting} onChange={(e) => setBody(e.target.value)} />
       </label>
       <button className="board-button board-primary" type="submit" disabled={posting || !body.trim()}>
         {posting ? "Posting…" : "Comment"}

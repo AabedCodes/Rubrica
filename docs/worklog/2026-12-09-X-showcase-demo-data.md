@@ -3,7 +3,7 @@
 - **Author:** A (@NourElghaly)
 - **Date finished:** 2026-12-09
 - **PR / commits:** branch `A/course-workspace-demo`
-- **Threats / controls:** demonstrates T-02, T-04, T-05; C04, C07, C11, C23, C25, C28, C30, C36
+- **Threats / controls:** demonstrates T-02, T-04, T-05, T-27; C04, C07, C11, C23, C25, C28, C30, C36
 - **Feeds report sections:** §9 demo walkthrough, §3 verification evidence (demo checks)
 - **AI assistance:** Claude Code (Claude Opus 5.5) wrote the showcase seed, its text, the
   Makefile targets, the walkthrough and this entry, and ran the checks below. The course-blog
@@ -19,6 +19,24 @@
   material, blog threads, budget, alerts and an intact audit chain with denials.
 - `make demo-reset` to wipe the local database and reload it after a rehearsal.
 - `docs/demo-walkthrough-5min.md`: a timed script that shows every feature, with click paths.
+- `scripts/upload_materials.py` and `make upload-slides`: upload a folder of PDF slides through
+  the real upload, parser and publish path (an OS210 course was added to hold OS slides). The
+  slides stay in the local database; nothing from them is committed.
+- AI drafting on the AI drafts page: an "Ask the AI assistant" panel calls the existing
+  instructor-agent route (C7). FakeLLM's `instructor_assistant` now handles "draft …": it
+  searches published material and calls `draft_assignment` with the topic and the source
+  titles only, never the retrieved text (C01). The mock API does the same.
+- `DEMO_SKIP_2FA=1` (web service, local demos only): instructors sign in and approve without a
+  TOTP code. Off by default; each skip is an audit row with reason `demo_2fa_skipped`.
+- Materials as PDFs: migration 0019 adds `course_library()` and `viewable_material(uuid)`
+  (SECURITY DEFINER; members only, students see published material only). New routes
+  `GET /courses/{course_id}/library` and `GET /materials/{material_id}/file`. Students get a
+  Materials page; instructors and students open an uploaded PDF in an in-page viewer.
+- The instructor's material page shows the PDF only, not the extracted text. When the text
+  holds invisible characters, a collapsed warning under the viewer shows them (C04).
+  Materials without a PDF still show their text.
+- Blog replies are a social-media-style thread: the latest two show, older ones fold behind
+  "View N earlier replies" (`aria-expanded`). Each reply keeps its author label (TB-5).
 
 ## How
 
@@ -42,10 +60,17 @@ container and indexes materials and blog through `index_material` and `index_blo
 | Seeded audit rows via `audit.append`, first run only, tagged `fixture: showcase` | No seeded audit rows; raw inserts | The trigger sets ts and hash, so the chain stays valid; the tag keeps seeded rows honest |
 | Lower the appealed criterion to max − 1.5 for appeals with proposals | Pick students below max | Otherwise a strong student's proposal showed no change (14 → 14) |
 | Fictional hand-picked names | Faker | Stable, readable names for the script; still synthetic |
+| Drafts cite source titles, not slide text | Quote retrieved chunks in the instructions | Retrieved text is untrusted (C01); a draft built from it would carry any injected text into an assignment |
+| Uploads alternate between the demo instructor and TA | Raise UPLOADS_PER_HOUR | The limit is a control (E9, T-26); 22 slide decks exceed one user's 20 per hour |
+| Serve the stored upload only if it still starts with `%PDF-` and matches the recorded sha256; 404 otherwise | Serve whatever is on disk | A swapped or truncated file never reaches a browser; one answer (404) for missing, unpublished and foreign material, so nothing leaks (T-27) |
+| Relax CSP to `frame-ancestors 'self'` on the file route only, 200 responses only | Turn off framing protection site-wide; open PDFs only in a new tab | Canvas-like in-page viewing without letting other sites frame any page |
+| Drop the extracted text from the material page, but keep a collapsed warning when it hides characters | Remove it outright; keep it always visible | Asked for a cleaner page; hidden text doesn't show in a PDF viewer, so without the warning C04 would silently lose its purpose |
+| Download filename built from the title with only `A-Z a-z 0-9 space . _ -`, whitespace collapsed | Raw title | No header injection through a material title |
+| 2FA skip as an opt-in env switch, checked in `require_reauth` and login | Delete TOTP; accept any code; a seeded fixed secret | Keeps C27/C28 and T-28/T-31 intact by default; one switch, two call sites; marking the session re-authenticated keeps the release service's own check (0010) consistent |
 
 ## Deviations from the plan or `01-interfaces.md`
 
-None. No protected files changed.
+C27/C28 can be switched off locally with `DEMO_SKIP_2FA=1` for demos; the default and every test run keep them on. `01-interfaces.md` **was changed** (protected file; the task is about it): the two material routes in the §10 summary and route table, and the two new functions in the `rubrica_web` grants row.
 
 ## Evidence
 
@@ -60,11 +85,30 @@ None. No protected files changed.
   `intact`, 58 rows, alerts `answer_key_overlap` and `budget_80`, four denials.
 - A Lab 3 run via `start_run` graded 22 submissions in 6 s; the marker submission got 12/12
   with `full_marks` and `outlier`. The database was then reset so the run can be shown live.
-- `make lint`, `make test`: see the PR checks.
+- `test_demo_switch_skips_codes_only_when_set_and_audits_each_skip`: with the switch unset an
+  instructor still gets `totp_required`; with it set, login is `ok`, a re-auth route passes,
+  `release_session_is_fresh` agrees, and exactly two `demo_2fa_skipped` rows are written.
+- `test_fake_instructor_draft.py`: "draft" searches, then drafts from labels only (a marker in
+  the retrieved text never reaches the draft); other requests still list appeals. Frontend:
+  asking from the drafts page adds a pending *Assignment · Indirect prompt injection* row.
+- Live: 8 AI-security and 14 OS slide PDFs uploaded, parsed and published (one left pending);
+  chat cites W4L1 and Ch 4 for matching questions; drafting in OS210 produced *Assignment ·
+  Threads and concurrency* citing two Ch 4 decks.
+- `test_t27_students_open_only_published_material_as_the_uploaded_pdf`: a student gets the
+  published PDF byte for byte with `inline; filename="Slides week 1.pdf"` and
+  `frame-ancestors 'self'`; pending material, another course's material and a tampered file
+  are 404; the library lists only published rows for students. `test_b3` lists both routes.
+- Live: a slide PDF served from `/api/materials/<id>/file` is identical to the original;
+  the student gets 404 and the instructor 200 for the pending W6L1.
+- Full suite against the disposable database: 537 passed, 1 skipped (network), 1 xfailed
+  (FINDING-C11-01, existing). `make lint` passes.
 
 ## Open items
 
-- The approve, publish, decide and pause steps need TOTP, so they were not clicked through
-  here. Rehearse them once, including the Mailpit message.
+- The approve, publish and decide steps weren't clicked through in the browser. Rehearse them
+  once, including the Mailpit message.
+- With `DEMO_SKIP_2FA=1` the demo can't show the 2FA prompt itself; say so if asked about C28.
 - Pre-seeded audit rows all carry the seeding time, not the dates of the story.
+- The in-page PDF viewer relies on the browser's built-in PDF viewer; it wasn't checked visually
+  in every browser. Seeded text-only materials show as text, with no PDF.
 - No instructor-agent chat screen exists, so the agent's proposals appear only as seeded rows.

@@ -22,7 +22,7 @@ import { ManualItemPage, ManualQueuePage } from "./pages/oversight/ManualQueuePa
 import { ProposalConfirmPage } from "./pages/oversight/ProposalConfirmPage";
 import { BlogPage } from "./pages/student/BlogPage";
 import { ChatPage } from "./pages/student/ChatPage";
-import { MaterialPage, MaterialsPage } from "./pages/student/MaterialsPages";
+import { LibraryPage, LibraryViewerPage, MaterialPage, MaterialsPage } from "./pages/student/MaterialsPages";
 import { TotpPage } from "./pages/TotpPage";
 
 /** Screens that are built; the rest show a placeholder naming their task. */
@@ -36,7 +36,7 @@ const SCREEN_ELEMENTS: Partial<Record<string, ReactNode>> = {
   settings: <CourseSettingsPage />,
   chat: <ChatPage />,
   blog: <BlogPage />,
-  materials: <MaterialsPage />,
+  materials: <ByRole instructor={<MaterialsPage />} student={<LibraryPage />} />,
 };
 
 /** A7 detail screens (instructor only). */
@@ -44,8 +44,13 @@ const INSTRUCTOR_DETAIL_ROUTES: [string, ReactNode][] = [
   ["courses/:courseId/proposals/:proposalId", <ProposalConfirmPage />],
   ["courses/:courseId/drafts/:draftId", <DraftConfirmPage />],
   ["courses/:courseId/manual-queue/:queueId", <ManualItemPage />],
-  ["courses/:courseId/materials/:materialId", <MaterialPage />],
 ];
+
+/** One screen, two views: what an instructor manages and what a student reads. */
+function ByRole({ instructor, student }: { instructor: ReactNode; student: ReactNode }) {
+  const { state } = useAuth();
+  return state.status === "signed_in" && state.me.role === "instructor" ? instructor : student;
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { state } = useAuth();
@@ -108,6 +113,10 @@ export function AppRoutes() {
               <ReviewDetailPage />
             </RequireRole>
           }
+        />
+        <Route
+          path="courses/:courseId/materials/:materialId"
+          element={<ByRole instructor={<MaterialPage />} student={<LibraryViewerPage />} />}
         />
         {INSTRUCTOR_DETAIL_ROUTES.map(([path, element]) => (
           <Route key={path} path={path} element={<RequireRole roles={["instructor"]}>{element}</RequireRole>} />

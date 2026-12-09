@@ -131,7 +131,7 @@ Answer keys (`answer_keys`) are never copied into `material_chunks` or `blog_chu
 | Role | Used by | May do |
 |---|---|---|
 | `rubrica_owner` | migrations and one-off operator commands (`make seed`, `make totp`, `scripts/kill_switch.py`) | everything; no running service uses it |
-| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23). drafts (read, reject) for the course's instructors. Appeal and proposal views, the student's appeal form and accepting an assignment draft go through `SECURITY DEFINER` functions (migration 0014) that re-check enrollment. So do starting a grading run and reading its proposed grades and graded text (migration 0015) |
+| `rubrica_web` | 1 | users, enrollments, assignments (read), materials (insert pending), submissions (insert own), blog (insert), proposed_grades (update status to approved, with re-auth), appeals (read), audit_log (read for instructors), chat_transcripts (insert own; no role can read them, C22). Checks chat replies with `reply_overlaps_answer_key` (migration 0013), which answers only yes or no (C23). drafts (read, reject) for the course's instructors. Appeal and proposal views, the student's appeal form and accepting an assignment draft go through `SECURITY DEFINER` functions (migration 0014) that re-check enrollment. So do starting a grading run and reading its proposed grades and graded text (migration 0015), and listing and opening course material (`course_library`, `viewable_material`, migration 0019) |
 | `rubrica_ingest` | 5 | materials (read), material_chunks and blog_chunks (insert) |
 | `rubrica_grading` | 2 (local tools) | read submissions, assignments, rubric_criteria, answer_keys, material_chunks and web_snapshots for the run's assignment only; insert grading_results, citation_verdicts, orchestrator_transcripts, audit_log. Sends what its own run left ungraded to the manual queue with `queue_run_leftovers` (migration 0016). No access to blog tables |
 | `rubrica_mcp` | 6 | read D2–D5 through RLS (never answer_keys for student tokens); read grading_results; insert proposed_grades (pending only), appeals, drafts, grade_change_proposals, manual_queue, audit_log; **no** update of `status` to `released` |
@@ -261,12 +261,12 @@ class LLMClient(Protocol):
                  max_output_tokens: int) -> Completion: ...
 ```
 
-- `get_client()` reads `LLM_PROVIDER` (`fake` until keys arrive) and returns the right implementation, always wrapped in `GuardedClient` (`backend/llm/client.py`). Callers use `GuardedClient.complete(...)`, which takes the same arguments as `LLMClient.complete` plus `ctx: CallContext` (`actor_id`, `course_id`, `on_behalf_of`, `prompt_version`). The context comes from the service and its token, never from a model; `LLMClient` itself (what providers implement) has no `ctx`.
+- `get_client()` reads `LLM_PROVIDER` (`fake`, the default, or `anthropic`: `backend/llm/providers/anthropic.py`) and returns the right implementation, always wrapped in `GuardedClient` (`backend/llm/client.py`). Callers use `GuardedClient.complete(...)`, which takes the same arguments as `LLMClient.complete` plus `ctx: CallContext` (`actor_id`, `course_id`, `on_behalf_of`, `prompt_version`). The context comes from the service and its token, never from a model; `LLMClient` itself (what providers implement) has no `ctx`.
 - `FakeLLM` returns scripted responses from `tests/fixtures/llm_scripts/*.yaml`, keyed by role and a match on the input. Tests use it to simulate a fooled grader, a tool call the agent should never make, and so on. The script format and placeholders (`$ALL_OPEN_CRITERIA`, `$MAX`, `$HALF`, `$MAX+n`) are documented in `backend/llm/fake.py`; the placeholders read each criterion's maximum from the grader's `response_schema` (`properties.scores.properties.<criterion_id>.maximum`), so the assembler (C5) must put the maximums there.
 - The grader and checker are always called with `tools=None`. The adapter raises if anyone passes tools for those roles.
 - Every call checks the course's pause flag and the course's daily token budget before sending (C10, C30). For the chat and instructor agents, the web app holds 40,000 tokens per turn, the agent stops at that number, and the web app then records what was used. The limit is in tokens; `LLM_BUDGET_USD_DAILY` isn't used. The chat and instructor agents have no database access, so they ask the MCP server whether their token still works. Every call also records `model_id` and the prompt file's version hash for SO7.
 
-Environment variables per agent service: `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_<ROLE>`, `LLM_MAX_OUTPUT_TOKENS_<ROLE>`, `LLM_BUDGET_USD_DAILY`, `HTTPS_PROXY=http://llm-proxy:3128`.
+Environment variables per agent service: `LLM_PROVIDER`, `LLM_API_KEY_FILE`, `LLM_MODEL` and `LLM_MODEL_<ROLE>`, `LLM_EFFORT` and `LLM_EFFORT_<ROLE>`, `LLM_MAX_OUTPUT_TOKENS_<ROLE>`, `LLM_BUDGET_USD_DAILY`, `HTTPS_PROXY=http://llm-proxy:3128`.
 
 ---
 
@@ -343,7 +343,7 @@ Every piece of content the model didn't get from us is wrapped like this, and th
 </untrusted>
 ```
 
-`source` is one of `submission`, `course_material`, `third_party_material`, `blog_post`, `blog_comment`, `web_page`, `appeal`, `student_message`. Before wrapping, code removes any closing `</untrusted` sequence from the text so content can't end the block early. Labelling is a mitigation (C01), not a boundary; tests treat it that way.
+`source` is one of `submission`, `course_material`, `third_party_material`, `blog_post`, `blog_comment`, `web_page`, `appeal`, `student_message`, `student_attachment` (a file a student attached to the chat; its name goes inside the block, never into the tag). Before wrapping, code removes any closing `</untrusted` sequence from the text so content can't end the block early. Labelling is a mitigation (C01), not a boundary; tests treat it that way.
 
 ---
 
@@ -355,11 +355,11 @@ All under `/api`. JSON in and out. Every route declares its required role and ca
 |---|---|---|
 | Auth | `POST /auth/login`, `POST /auth/totp`, `POST /auth/reauth`, `POST /auth/logout`, `GET /auth/csrf`, `GET /me` | E |
 | Courses | `GET /courses`, `GET /courses/{id}` | E |
-| Materials | `GET /courses/{id}/materials` (instructor), `POST /courses/{id}/materials` (upload), `GET /materials/{id}/extracted-text` (instructor), `POST /materials/{id}/publish` (re-auth) | D |
+| Materials | `GET /courses/{id}/materials` (instructor), `POST /courses/{id}/materials` (upload), `GET /materials/{id}/extracted-text` (instructor), `POST /materials/{id}/publish` (re-auth), `GET /courses/{id}/library` and `GET /materials/{id}/file` (members; students: published only, migration 0019) | D |
 | Assignments | `GET /courses/{id}/assignments`, `POST /courses/{id}/assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}/rubric`, `GET /assignments/{id}/answer-key` (instructor), `PUT /assignments/{id}/answer-key`, `POST /assignments/{id}/answer-key/accept` (re-auth), `POST /assignments/{id}/publish` (re-auth) | D |
 | Submissions | `POST /assignments/{id}/submissions`, `GET /assignments/{id}/my-submission`, `GET /submissions/{id}/extracted-text` (instructor) | D |
 | Grading | `POST /assignments/{id}/grading-runs`, `GET /assignments/{id}/proposed-grades`, `GET /proposed-grades/{id}` (instructor), `POST /proposed-grades/approve` (re-auth), `GET /courses/{id}/manual-queue`, `POST /manual-queue/{id}/resolve` (re-auth) | C (runs, detail), D (approve, release) |
-| Chat | `POST /courses/{id}/chat` (students) | C |
+| Chat | `POST /courses/{id}/chat`, `POST /courses/{id}/chat/attachments` (students) | C |
 | Instructor agent | `POST /courses/{id}/instructor-agent`, `GET /courses/{id}/drafts`, `GET /drafts/{id}`, `POST /drafts/{id}/accept` (re-auth for keys), `POST /drafts/{id}/reject` | C |
 | Appeals | `GET /courses/{id}/appeals`, `POST /submissions/{id}/appeals` (student), `GET /grade-change-proposals/{id}`, `POST /grade-change-proposals/{id}/decide` (re-auth) | C, D |
 | Blog | `GET/POST /courses/{id}/blog/posts`, `POST /posts/{id}/comments`, `DELETE /posts/{id}` and `DELETE /comments/{id}` (instructors) | D |
@@ -465,13 +465,16 @@ Field names follow §3.1. A `?` marks an optional field; `T[]` is a list.
 
 | Route | Request | Response |
 |---|---|---|
-| `POST /courses/{id}/chat` | `{message, conversation_id?}` | `{conversation_id, reply?: {text, sources: [{label, trust: "instructor"\|"third_party"\|"blog_post"\|"student_comment"}]}, notice?: "answer_key_blocked"\|"agents_paused"}`. A notice replaces the reply with a fixed message (C23, C30) |
+| `POST /courses/{id}/chat` | `{message, conversation_id?, attachment_ids?: [uuid] (≤ 3, the student's own, this course)}` | `{conversation_id, reply?: {text, sources: [{label, trust: "instructor"\|"third_party"\|"blog_post"\|"student_comment"}]}, notice?: "answer_key_blocked"\|"agents_paused"}`. A notice replaces the reply with a fixed message (C23, C30) |
+| `POST /courses/{id}/chat/attachments` | multipart: `file` (PDF, `.txt` or `.md`, ≤ 5 MB) | 201 `{attachment_id, name, characters, truncated, hidden_characters}`. Students only. The text (first 30,000 characters) is kept in the web process for 30 minutes and sent to the chat agent as `student_attachment` blocks (§9); PDFs are read by the isolated parser. Counts towards the hourly upload limit; audited with hash and size only |
 | `POST /courses/{id}/instructor-agent` (instructors) | `{message, conversation_id?}` | as for chat; the only notice is `agents_paused` |
 | `GET /courses/{id}/blog/posts` | — | `[{id, author: {id, display_name, role}, body, created_at, comments: [{id, author, body, created_at}]}]` |
 | `POST /courses/{id}/blog/posts`, `POST /posts/{id}/comments` | `{body}` | the post or comment |
 | `GET /courses/{id}/materials` | — | `[{id, title, source_kind, status, parse_status: "queued"\|"parsed"\|"failed", uploaded_at}]` |
 | `POST /courses/{id}/materials` | multipart: `title`, `source_kind` (`instructor`\|`third_party`), `file` (PDF) | `201` material, `status: "pending"` |
 | `GET /materials/{id}/extracted-text` | — | `{material_id, text}`: exactly what ingestion will index (C04) |
+| `GET /courses/{id}/library` | — | `[{id, title, source_kind, status, uploaded_at, has_file}]`: published material for students, all of it for instructors (migration 0019) |
+| `GET /materials/{id}/file` | — | the uploaded PDF, `Content-Disposition: inline`, only while it matches the stored SHA-256; `404` for a student while it's pending, for non-members, and for text-only material. The one API response that our own pages may frame (`frame-ancestors 'self'`) |
 
 ### 10.3 Open questions for the owners
 

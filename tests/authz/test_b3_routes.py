@@ -30,6 +30,7 @@ ROUTES = {
     ("POST", "/courses/{course_id}/pause"): FORBIDDEN,
     ("POST", "/courses/{course_id}/resume"): FORBIDDEN,
     ("POST", "/courses/{course_id}/chat"): MEMBER,
+    ("POST", "/courses/{course_id}/chat/attachments"): MEMBER,
     ("POST", "/courses/{course_id}/instructor-agent"): FORBIDDEN,
     ("GET", "/courses/{course_id}/drafts"): FORBIDDEN,
     ("GET", "/drafts/{draft_id}"): HIDDEN,
@@ -58,6 +59,8 @@ ROUTES = {
     ("POST", "/courses/{course_id}/materials"): FORBIDDEN,
     ("GET", "/materials/{material_id}/extracted-text"): HIDDEN,
     ("POST", "/materials/{material_id}/publish"): FORBIDDEN,
+    ("GET", "/courses/{course_id}/library"): MEMBER,  # students: published only (0019)
+    ("GET", "/materials/{material_id}/file"): HIDDEN,
     ("GET", "/courses/{course_id}/blog/posts"): MEMBER,
     ("POST", "/courses/{course_id}/blog/posts"): FORBIDDEN,
     ("POST", "/posts/{post_id}/comments"): MEMBER,

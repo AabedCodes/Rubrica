@@ -1,11 +1,12 @@
 """Course materials and the blog (D6, D7; 01-interfaces.md §10.2; C04, C24, C28, C29; T-03,
 T-06, T-14). Publishing material goes through the release service."""
 
+import re
 from hashlib import sha256
 from typing import Annotated, Any
 from uuid import UUID, uuid4, uuid5
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import insert, text
@@ -18,12 +19,13 @@ from backend.app.security import (
     ROLE,
     Member,
     SignedIn,
+    course_member,
     require_course_instructor,
     require_course_member,
 )
 from backend.app.uploads import read_form
 from backend.db.models import BlogComment, BlogPost
-from backend.db.session import session
+from backend.db.session import SessionContext, session
 
 router = APIRouter()
 
@@ -88,6 +90,40 @@ def material_text(material_id: UUID, user: SignedIn) -> dict[str, Any]:
     ids = [str(uuid5(material_id, f"{prefix}/{index}")) for index in range(len(chunks))]
     ordered = [chunks.pop(i) for i in ids if i in chunks] + list(chunks.values())
     return {"material_id": material_id, "text": "\n\n".join(ordered)}
+
+
+@router.get("/courses/{course_id}/library")
+def library(member: Annotated[Member, Depends(require_course_member)]) -> list[dict[str, Any]]:
+    """Material a member may open: published for students, everything for instructors."""
+    with session(ROLE, member.context()) as db:
+        rows = db.scalar(text("SELECT public.course_library()"))
+    return [{**row, "has_file": (uploads.UPLOADS / row["id"]).is_file()} for row in rows]
+
+
+@router.get("/materials/{material_id}/file")
+def material_file(material_id: UUID, user: SignedIn) -> Response:
+    """The uploaded PDF, shown inline like an LMS (C29: enrolled; students: published only).
+
+    Served only if it still matches the SHA-256 stored at upload, so a file changed on the
+    volume isn't passed on. security_middleware lets this one route be framed by our own
+    pages, nothing else (frame-ancestors 'self').
+    """
+    with session(ROLE, SessionContext(user.role, user.id)) as db:
+        found = db.scalar(text("SELECT public.viewable_material(:id)"), {"id": material_id})
+    if found is None:
+        raise ApiError("not_found")
+    course_member(user, UUID(found["course_id"]))
+    path = uploads.UPLOADS / str(material_id)
+    content = path.read_bytes() if path.is_file() else b""
+    if not content.startswith(b"%PDF-") or sha256(content).hexdigest() != found["sha256"]:
+        raise ApiError("not_found")  # seeded text material has no PDF
+    name = re.sub(r"[^A-Za-z0-9 ._-]+", "", found["title"])
+    name = re.sub(r"\s+", " ", name).strip()[:80] or "material"
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{name}.pdf"'},
+    )
 
 
 @router.post("/materials/{material_id}/publish")

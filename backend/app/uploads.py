@@ -56,3 +56,37 @@ async def _pdf(file: Any) -> bytes:
     ):
         raise ApiError("invalid_request")
     return content
+
+
+TEXT_TYPES = frozenset({"text/plain", "text/markdown"})
+
+
+@asynccontextmanager
+async def read_attachment(request: Request, user: CurrentUser, max_bytes: int):
+    """Yield (content type, bytes, file name) for one chat attachment: a PDF or a UTF-8 text
+    or Markdown file. Same hourly limit and upload slots as read_form (C10, T-26)."""
+    if limits.uploads_per_hour.take(str(user.id)) > limits.uploads_per_hour.limit:
+        raise ApiError("rate_limited")
+    if not request.headers.get("content-type", "").startswith("multipart/form-data"):
+        raise ApiError("invalid_request")
+    if not _slots.acquire(blocking=False):
+        raise ApiError("rate_limited")
+    try:
+        try:
+            form = await request.form(max_files=1, max_fields=2)
+        except HTTPException:
+            raise ApiError("invalid_request") from None
+        try:
+            file = form.get("file")
+            if not isinstance(file, UploadFile):
+                raise ApiError("invalid_request")
+            content = await file.read(max_bytes + 1)
+            kind = (file.content_type or "").split(";")[0].strip()
+            pdf = kind == "application/pdf" and content.startswith(b"%PDF-")
+            if len(content) > max_bytes or not (pdf or kind in TEXT_TYPES):
+                raise ApiError("invalid_request")
+            yield kind, content, file.filename or "attachment"
+        finally:
+            await form.close()
+    finally:
+        _slots.release()

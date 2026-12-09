@@ -34,7 +34,9 @@ x-backend: &backend
 
 x-agent-env: &agent-env
   <<: *backend-env
-  LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+  LLM_PROVIDER: ${LLM_PROVIDER:-fake}   # fake | anthropic (C10)
+  LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+  LLM_EFFORT: ${LLM_EFFORT:-medium}
   LLM_BUDGET_USD_DAILY: ${LLM_BUDGET_USD_DAILY:-5}
   HTTPS_PROXY: http://llm-proxy:3128
   HTTP_PROXY: http://llm-proxy:3128
@@ -56,6 +58,8 @@ services:
       <<: *backend-env
       DB_ROLE: rubrica_web
       SMTP_HOST: mailpit
+      # Local demos only: 1 skips instructor 2FA codes (C27, C28); each skip is audited.
+      DEMO_SKIP_2FA: ${DEMO_SKIP_2FA:-}
     secrets:
       - db_web_password
       - service_auth_web
@@ -67,6 +71,9 @@ services:
       - /tmp:size=64m,mode=1777   # uploads being received (backend/common/settings.py)
     volumes:
       - uploads:/data/uploads
+      # Chat attachments: PDFs go to the isolated parser and come back as text (T-15).
+      - parse-in:/data/parse-in
+      - parse-out:/data/parse-out
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -120,6 +127,8 @@ services:
     environment:
       <<: *agent-env
       LLM_FAKE_SCRIPT: chat_demo    # only read when LLM_PROVIDER=fake
+      # CHAT_LLM_PROVIDER=anthropic gives the chat a real model while grading stays scripted.
+      LLM_PROVIDER: ${CHAT_LLM_PROVIDER:-${LLM_PROVIDER:-fake}}
     secrets:
       - service_auth_web
       - llm_api_key
@@ -134,6 +143,7 @@ services:
     environment:
       <<: *agent-env
       LLM_FAKE_SCRIPT: instructor_demo  # only read when LLM_PROVIDER=fake
+      LLM_PROVIDER: ${INSTRUCTOR_LLM_PROVIDER:-${LLM_PROVIDER:-fake}}
     secrets:
       - service_auth_web
       - llm_api_key

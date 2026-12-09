@@ -5,6 +5,7 @@ import type { Course } from "../apiTypes";
 import { useAuth } from "../auth/AuthContext";
 import { useLoad, type LoadState } from "../hooks/useLoad";
 import { screensFor } from "../navigation";
+import { AssistantLauncher } from "./AssistantLauncher";
 import { ControlsProvider, PauseBanner } from "./CourseControls";
 import { CourseSwitcher } from "./CourseSwitcher";
 import { UserAvatar } from "./UserAvatar";
@@ -99,6 +100,7 @@ export function Layout() {
                   </div>
                 )}
                 <Outlet context={courses} />
+                {me.role === "student" && !pathname.endsWith("/chat") && <AssistantLauncher courseId={courseId} />}
               </ControlsProvider>
             ) : (
               <Outlet context={courses} />

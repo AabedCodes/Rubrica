@@ -72,7 +72,7 @@ class Client:
         form: dict | None = None,
     ) -> Reply:
         """`csrf=None` fetches a valid token for state-changing requests; "" sends none. A bytes
-        value in `form` is sent as a PDF file."""
+        value in `form` is sent as a PDF file; a (name, content type, bytes) tuple as that file."""
         headers = {"host": "localhost", "x-forwarded-for": self.ip}
         if method not in ("GET", "HEAD") and csrf is None:
             csrf = self.get("/auth/csrf").json["csrf_token"]
@@ -121,7 +121,10 @@ def _multipart(form: dict) -> tuple[bytes, str]:
     parts = []
     for name, value in form.items():
         head = f'Content-Disposition: form-data; name="{name}"'
-        if isinstance(value, bytes):
+        if isinstance(value, tuple):  # (file name, content type, bytes)
+            filename, kind, value = value
+            head += f'; filename="{filename}"\r\nContent-Type: {kind}'
+        elif isinstance(value, bytes):
             head += '; filename="x.pdf"\r\nContent-Type: application/pdf'
         else:
             value = value.encode()

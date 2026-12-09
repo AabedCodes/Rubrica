@@ -5,6 +5,7 @@ encrypted with the secret, so a row copied to another account doesn't decrypt to
 """
 
 import hmac
+import os
 from functools import cache
 from pathlib import Path
 from threading import Lock
@@ -20,6 +21,14 @@ DRIFT_STEPS = 1  # accept the previous and next code, for clock drift
 
 _lock = Lock()
 _last_step: dict[UUID, int] = {}  # newest time step used per account: a code works once
+
+
+def demo_skips_second_factor() -> bool:
+    """Local demos only: DEMO_SKIP_2FA=1 on the web service turns C27 and C28's code checks
+    off. Unset by default, and never set in CI or tests. Each skip is still audited, with
+    reason_code "demo_2fa_skipped", so the log shows that no code was checked.
+    """
+    return os.environ.get("DEMO_SKIP_2FA") == "1"
 
 
 @cache

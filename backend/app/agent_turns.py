@@ -115,7 +115,13 @@ def _settle(member: Member, calls: list[dict]) -> None:
 
 
 def ask(
-    agent: str, kind: tokens.Kind, member: Member, message: str, key: Key, assignments: list[dict]
+    agent: str,
+    kind: tokens.Kind,
+    member: Member,
+    message: str,
+    key: Key,
+    assignments: list[dict],
+    attachments: list[dict] | None = None,
 ) -> dict:
     """One turn of `agent` with a fresh delegate token for this user and course. The outcome
     is "budget" when the course's tokens for today are used up (C10)."""
@@ -136,6 +142,8 @@ def ask(
             "assignments": assignments,
             "token_budget": settings.TURN_TOKENS,
         }
+        if attachments:
+            turn["attachments"] = attachments  # chat only: read as untrusted (C01)
         result = internal.ask_agent(agent, turn)
         _settle(member, result["model_calls"])
         if result["outcome"] == "tool_list_changed":

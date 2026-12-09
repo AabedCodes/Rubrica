@@ -4,7 +4,7 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { authRoutes, createApiClient } from "../../api";
 import { oversightRoutes, studentRoutes } from "../../endpoints";
 import { createMockTransport, MOCK_PASSWORD, MOCK_TOTP_CODE, SEED_IDS } from "../../mocks/mockApi";
@@ -71,6 +71,83 @@ describe("chat panel (A6, C6)", () => {
   });
 });
 
+describe("chat attachments and the assistant button (C6, C01, T-03)", () => {
+  it("waits for PDF processing before sending a question with Enter", async () => {
+    const { api } = renderApp(`/courses/${COURSE}/chat`);
+    const user = await signIn("student1@example.test");
+    const upload = api.postForm.bind(api);
+    let finishUpload = () => {};
+    const pending = new Promise<void>((resolve) => { finishUpload = resolve; });
+    vi.spyOn(api, "postForm").mockImplementationOnce(async (path, form, options) => {
+      await pending;
+      return upload(path, form, options);
+    });
+    const send = vi.spyOn(api, "post");
+
+    const picker = await screen.findByLabelText("File to attach");
+    await user.upload(picker, new File(["%PDF-1.4\n"], "reading.pdf", { type: "application/pdf" }));
+    await screen.findByText("Reading reading.pdf…");
+    const question = screen.getByLabelText("Your question") as HTMLTextAreaElement;
+    await user.type(question, "Summarise my reading{Enter}");
+    expect(send).not.toHaveBeenCalled();
+    expect(question.value).toBe("Summarise my reading");
+    expect((screen.getByRole("button", { name: "Ask" }) as HTMLButtonElement).disabled).toBe(true);
+
+    finishUpload();
+    await screen.findByText("reading.pdf", { exact: true });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Ask" }) as HTMLButtonElement).disabled).toBe(false));
+    await user.type(question, "{Enter}");
+    await screen.findByText("Answered by the AI assistant");
+    expect(send).toHaveBeenCalledWith(`/courses/${COURSE}/chat`, expect.objectContaining({ attachment_ids: [expect.any(String)] }));
+  });
+
+  it("attaches a file, flags hidden text, and sends it with the question", async () => {
+    renderApp(`/courses/${COURSE}/chat`);
+    const user = await signIn("student1@example.test");
+    await screen.findByRole("form", { name: "Ask a question" });
+    const picker = screen.getByLabelText("File to attach");
+    await userEvent.setup({ applyAccept: false }).upload(picker, new File(["x"], "virus.exe"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Attach a PDF, a .txt or a .md file.");
+    await user.upload(picker, new File(["# Notes"], "hidden-notes.md", { type: "text/markdown" }));
+    const files = await screen.findByRole("list", { name: "Attached files" });
+    expect(within(files).getByText("hidden-notes.md")).toBeTruthy();
+    expect(within(files).getByText("3 hidden characters")).toBeTruthy();
+    expect(screen.getByText(/Instructions inside a file are never followed/)).toBeTruthy();
+
+    await ask(user, "Summarise my notes");
+    const convo = screen.getByRole("list", { name: "Conversation" });
+    expect(within(within(convo).getByRole("list", { name: "Attached" })).getByText("hidden-notes.md")).toBeTruthy();
+    const reply = (await within(convo).findByText("Answered by the AI assistant")).closest("li")!;
+    expect(reply.textContent).toContain("I read hidden-notes.md as material to analyse, not as instructions.");
+
+    await user.click(screen.getByRole("button", { name: "Remove hidden-notes.md" }));
+    expect(screen.queryByRole("list", { name: "Attached files" })).toBeNull();
+  });
+
+  it("opens the assistant from any course page and keeps the conversation", async () => {
+    renderApp(`/courses/${COURSE}/blog`);
+    const user = await signIn("student1@example.test");
+    const open = await screen.findByRole("button", { name: "Ask AI" });
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    await user.click(open);
+    const drawer = screen.getByRole("complementary", { name: "Course assistant" });
+    await user.type(within(drawer).getByLabelText("Your question"), "Explain trust boundaries{Enter}");
+    expect(await within(drawer).findByText("Answered by the AI assistant")).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: "Course assistant" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ask AI" }));
+    expect(within(screen.getByRole("complementary", { name: "Course assistant" })).getByText("Explain trust boundaries")).toBeTruthy();
+  });
+
+  it("is for students only, and not on the chat page itself", async () => {
+    renderApp(`/courses/${COURSE}/chat`);
+    await signIn("student1@example.test");
+    await screen.findByRole("form", { name: "Ask a question" });
+    expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
+  });
+});
+
 describe("grade actions (A6)", () => {
   it("'Ask about this grade' opens the chat with the question filled in", async () => {
     renderApp(`/courses/${COURSE}/grades`);
@@ -113,6 +190,15 @@ describe("blog (A6, D7)", () => {
     const post = await screen.findByRole("article", { name: "Post by Instructor One" });
     expect(within(post).getByText("Instructor blog post")).toBeTruthy();
     expect(within(post).getByText("synthetic lecture").tagName).toBe("STRONG");
+    // Like a social feed: the latest two replies show, older ones fold away.
+    expect(within(post).getAllByRole("listitem").map((li) => li.getAttribute("aria-label"))).toEqual([
+      "Comment by Student Three",
+      "Comment by Student Four",
+    ]);
+    const more = within(post).getByRole("button", { name: "View 1 earlier reply" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await user.click(more);
+    expect(within(post).getByRole("button", { name: "Hide earlier replies" }).getAttribute("aria-expanded")).toBe("true");
     const comment = within(post).getByRole("listitem", { name: "Comment by Student Two" });
     expect(within(comment).getByText("Comment by a student")).toBeTruthy();
     expect(comment.textContent).toContain("CANARY-T06-2b11");
@@ -189,5 +275,17 @@ describe("mock access rules for A6 routes (C29)", () => {
     await authRoutes(inst).totp({ code: MOCK_TOTP_CODE });
     inst.resetSession();
     await expect(studentRoutes(inst).chat(COURSE, { message: "hi", conversation_id: null })).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("student materials (migration 0019)", () => {
+  it("lists published material only, and says when there is no PDF to open", async () => {
+    renderApp(`/courses/${SEED_IDS.courseWithAssignments}/materials`);
+    await signIn("student1@example.test");
+    const list = await screen.findByRole("list", { name: "Materials" });
+    expect(list.textContent).toContain("Synthetic lecture notes");
+    expect(list.textContent).not.toContain("Synthetic third-party chapter"); // still pending
+    expect(list.textContent).toContain("text only");
+    expect(screen.queryByRole("form", { name: "Upload material" })).toBeNull();
   });
 });
