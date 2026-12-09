@@ -7,6 +7,7 @@ import { useLoad, type LoadState } from "../hooks/useLoad";
 import { screensFor } from "../navigation";
 import { ControlsProvider, PauseBanner } from "./CourseControls";
 import { CourseSwitcher } from "./CourseSwitcher";
+import { UserAvatar } from "./UserAvatar";
 
 type CourseDirectory = { state: LoadState<Course[]>; reload: () => void };
 const oversightPaths = new Set(["appeals", "drafts", "manual-queue", "audit", "settings"]);
@@ -28,7 +29,6 @@ export function Layout() {
   const course = courses.state.status === "ok" ? courses.state.data.find((entry) => entry.id === courseId) : undefined;
   const courseBase = courseId ? `/courses/${encodeURIComponent(courseId)}` : "";
   const viewingCatalog = pathname === "/" && new URLSearchParams(search).get("view") === "courses";
-  const initials = me.display_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("");
   const screens = screensFor(me.role);
   const groups = [
     { name: "Coursework", screens: screens.filter((screen) => !oversightPaths.has(screen.path)) },
@@ -52,7 +52,7 @@ export function Layout() {
         <header className="topbar">
           <CourseSwitcher state={courses.state} currentCourseId={courseId} />
           <div className="user">
-            <span className="user-avatar" aria-hidden="true">{initials}</span>
+            <UserAvatar name={me.display_name} />
             <span className="user-identity">
               <strong>{me.display_name}</strong>
               <span className="muted role-name">{me.role}</span>
@@ -71,13 +71,11 @@ export function Layout() {
           {courseId && (
             <nav aria-label="Course" className="sidenav">
               {course && <p className="sidenav-course">{course.code}</p>}
-              <ul>
-                <li><NavLink to={courseBase} end>Overview</NavLink></li>
-              </ul>
-              {groups.map((group) => group.screens.length > 0 && (
+              {groups.map((group) => (group.name === "Coursework" || group.screens.length > 0) && (
                 <div className="nav-group" key={group.name}>
-                  <p>{group.name}</p>
-                  <ul>
+                  <p className="nav-group-label" aria-hidden="true">{group.name}</p>
+                  <ul role="list" aria-label={group.name}>
+                    {group.name === "Coursework" && <li><NavLink to={courseBase} end>Overview</NavLink></li>}
                     {group.screens.map((screen) => (
                       <li key={screen.path}>
                         <NavLink to={`${courseBase}/${screen.path}`}>{screen.label}</NavLink>
