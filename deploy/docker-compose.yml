@@ -301,7 +301,9 @@ services:
   # internal network, so neither has a route out on any platform.
   edge:
     <<: *hardened
-    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
+    build: &squid-build            # pinned Squid on Ubuntu 24.04 + glibc security updates (E12)
+      context: .
+      dockerfile: squid.Dockerfile
     user: "13:13"
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [ingress, internal]
@@ -327,7 +329,7 @@ services:
   # ------------------------------------------------------------ Egress proxies
   llm-proxy:
     <<: *hardened
-    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
+    build: *squid-build
     user: "13:13"                 # proxy
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [llm-egress, public]
@@ -355,7 +357,7 @@ services:
 
   web-proxy:
     <<: *hardened
-    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
+    build: *squid-build
     user: "13:13"
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [web-egress, public]
