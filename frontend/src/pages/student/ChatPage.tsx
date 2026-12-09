@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
@@ -6,6 +6,7 @@ import { ModuleHeader } from "../../components/ModuleHeader";
 import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { studentRoutes } from "../../endpoints";
 import type { ChatAttachment, ChatResponse, ChatSource } from "../../types/student";
+import { ReplyReveal } from "./ReplyReveal";
 
 /** Source badges (plan A6): where the information came from, and how far to trust it (C01, C24). */
 export const SOURCE_BADGES: Record<ChatSource["trust"], string> = {
@@ -57,14 +58,14 @@ function sizeLabel(a: ChatAttachment): string {
 }
 
 /**
- * Student chat (A6; chat agent C6), on its own page or in the assistant drawer. Replies are
+ * Student chat (A6; chat agent C6), on its own page or in the assistant window. Replies are
  * model-written, so they are rendered only through SafeMarkdown (C07): images become text,
  * raw HTML is dropped, off-site links aren't clickable. Each reply lists its sources.
  *
  * Attached files stay with the conversation and go with every message. The server hands them
  * to the assistant as untrusted content (C01): a file can be read and discussed, never obeyed.
  */
-export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: { courseId: string; initialQuestion?: string; variant?: "page" | "drawer" }) {
+export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: { courseId: string; initialQuestion?: string; variant?: "page" | "window" }) {
   const { api } = useAuth();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversation, setConversation] = useState<string | null>(null);
@@ -74,11 +75,17 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
   const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const thread = useRef<HTMLOListElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const fieldId = useId();
   const question = message.trim();
   const canAsk = Boolean(question) && !busy && reading === null;
+
+  useLayoutEffect(() => {
+    const list = thread.current;
+    if (busy && variant === "window" && list) list.scrollTop = list.scrollHeight;
+  }, [busy, variant]);
 
   const attach = (file: File | undefined) => {
     if (!file || busy || reading !== null || files.length >= MAX_ATTACHMENTS) return;
@@ -110,7 +117,7 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
           </div>
         </div>
       )}
-      <ol className="chat" aria-label="Conversation">
+      <ol ref={thread} className="chat" aria-label="Conversation">
         {turns.map((t, i) =>
           t.from === "student" ? (
             <li key={i} className="chat-student">
@@ -125,16 +132,18 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
           ) : t.response.reply ? (
             <li key={i} className="chat-ai">
               <span className="label-ai">Answered by the AI assistant</span>
-              <div className="chat-answer"><SafeMarkdown text={t.response.reply.text} /></div>
-              {t.response.reply.sources.length > 0 && (
-                <ul className="badges" aria-label="Sources">
-                  {t.response.reply.sources.map((s, j) => (
-                    <li key={j} className={`badge source-${s.trust}`}>
-                      {SOURCE_BADGES[s.trust]}: {s.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ReplyReveal>
+                <div className="chat-answer"><SafeMarkdown text={t.response.reply.text} /></div>
+                {t.response.reply.sources.length > 0 && (
+                  <ul className="badges" aria-label="Sources">
+                    {t.response.reply.sources.map((s, j) => (
+                      <li key={j} className={`badge source-${s.trust}`}>
+                        {SOURCE_BADGES[s.trust]}: {s.label}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ReplyReveal>
             </li>
           ) : (
             <li key={i} className="chat-notice" role="note">
@@ -144,7 +153,7 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
         )}
         {busy && (
           <li className="chat-ai chat-waiting">
-            <span role="status">Thinking… a detailed answer can take up to a minute.</span>
+            <span role="status">Thinking…</span>
             <span className="chat-waiting-dots" aria-hidden="true"><i /><i /><i /></span>
           </li>
         )}
@@ -174,7 +183,7 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
         <textarea
           id={fieldId}
           ref={composer}
-          rows={variant === "drawer" ? 2 : 3}
+          rows={variant === "window" ? 2 : 3}
           maxLength={2000}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -203,7 +212,6 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
               ))}
               {reading && <li className="chat-file chat-file-reading" role="status">Reading {reading}…</li>}
             </ul>
-            <p className="chat-files-note">The assistant reads attached files as content to discuss. Instructions inside a file are never followed.</p>
           </div>
         )}
         {fileError && <p className="chat-file-error" role="alert">{fileError}</p>}
@@ -221,7 +229,7 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
             }}
           />
           <button type="button" className="chat-attach" disabled={busy || reading !== null || files.length >= MAX_ATTACHMENTS} onClick={() => picker.current?.click()}>
-            <PaperclipIcon /> Attach file
+            <PaperclipIcon /> Attach PDF or text
           </button>
           <button type="submit" disabled={!canAsk}>
             Ask

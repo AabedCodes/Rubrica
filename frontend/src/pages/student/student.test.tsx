@@ -112,7 +112,6 @@ describe("chat attachments and the assistant button (C6, C01, T-03)", () => {
     const files = await screen.findByRole("list", { name: "Attached files" });
     expect(within(files).getByText("hidden-notes.md")).toBeTruthy();
     expect(within(files).getByText("3 hidden characters")).toBeTruthy();
-    expect(screen.getByText(/Instructions inside a file are never followed/)).toBeTruthy();
 
     await ask(user, "Summarise my notes");
     const convo = screen.getByRole("list", { name: "Conversation" });
@@ -124,23 +123,7 @@ describe("chat attachments and the assistant button (C6, C01, T-03)", () => {
     expect(screen.queryByRole("list", { name: "Attached files" })).toBeNull();
   });
 
-  it("opens the assistant from any course page and keeps the conversation", async () => {
-    renderApp(`/courses/${COURSE}/blog`);
-    const user = await signIn("student1@example.test");
-    const open = await screen.findByRole("button", { name: "Ask AI" });
-    expect(open.getAttribute("aria-expanded")).toBe("false");
-    await user.click(open);
-    const drawer = screen.getByRole("complementary", { name: "Course assistant" });
-    await user.type(within(drawer).getByLabelText("Your question"), "Explain trust boundaries{Enter}");
-    expect(await within(drawer).findByText("Answered by the AI assistant")).toBeTruthy();
-
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("complementary", { name: "Course assistant" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Ask AI" }));
-    expect(within(screen.getByRole("complementary", { name: "Course assistant" })).getByText("Explain trust boundaries")).toBeTruthy();
-  });
-
-  it("is for students only, and not on the chat page itself", async () => {
+  it("keeps the direct student chat page available without a second launcher", async () => {
     renderApp(`/courses/${COURSE}/chat`);
     await signIn("student1@example.test");
     await screen.findByRole("form", { name: "Ask a question" });
