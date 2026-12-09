@@ -557,6 +557,8 @@ label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
   .auth-chapter, .auth-brand-caption { display: none; }
   .auth-main { align-items: start; padding: clamp(2.5rem, 10vh, 5rem) var(--layout-gutter) 2.5rem; }
   .gradebook th, .gradebook td { padding: 0.65rem 0.5rem; }
+  .gradebook td:nth-child(2) { min-width: 7.5rem; }
+  .gradebook .badge { overflow-wrap: normal; }
   .module-heading { align-items: start; flex-direction: column; justify-content: center; min-height: 0; }
   .module-heading-art { inset-inline-end: -3rem; opacity: 0.15; }
   .module-heading p { font-size: 0.92rem; }

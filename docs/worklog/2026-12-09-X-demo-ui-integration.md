@@ -30,7 +30,9 @@ The UI work uses existing routes and adds no dependencies. #79 contains its sepa
 
 ## Evidence
 
-See the combined pull request for verification results.
+- `make lint`, `make test`, and `make e2e` passed on the combined branch: 113 frontend tests, 250 Python passes with 285 skips, and three Chromium checks.
+- Browser smoke checks verified the module reveal, a deliberately delayed chat response, grading selection, and reduced-motion behavior on a phone viewport.
+- The Impeccable detector returned no findings for the edited motion targets.
 
 ## Open items
 
