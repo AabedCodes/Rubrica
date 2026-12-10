@@ -263,6 +263,10 @@ main:focus { outline: none; }
 .chat-frame .chat { padding: 1.15rem 1.35rem 0; }
 .chat-frame .chat:empty { display: none; }
 .chat-starters { padding: 1.25rem 1.35rem; }
+.chat-toolbar { display: flex; justify-content: flex-end; padding: 0.7rem 1.35rem 0; }
+.chat-toolbar .chat-new { background: var(--surface); color: #205457; border-color: #a8cdcf; font-size: 0.86rem; padding: 0.3rem 0.75rem; }
+.chat-toolbar .chat-new:enabled:hover { background: #eaf6f6; }
+.chat-window .chat-toolbar { padding: 0.6rem 1rem 0; }
 .chat-starters > div { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .chat-starters button[type="button"] { border-color: #a8cdcf; color: #205457; }
 .chat-starters button[type="button"]:hover { background: #eaf6f6; }

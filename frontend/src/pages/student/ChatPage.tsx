@@ -102,8 +102,27 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
       .finally(() => setReading(null));
   };
 
+  /** Drop this conversation and its files. The next question starts a new server conversation. */
+  const startNewChat = () => {
+    setTurns([]);
+    setConversation(null);
+    setMessage("");
+    setFiles([]);
+    setFileError(null);
+    setError(null);
+    composer.current?.focus();
+  };
+  const hasChat = turns.length > 0 || files.length > 0;
+
   return (
     <div className={`chat-frame chat-${variant}`}>
+      {hasChat && (
+        <div className="chat-toolbar">
+          <button type="button" className="chat-new" disabled={busy || reading !== null} onClick={startNewChat}>
+            New chat
+          </button>
+        </div>
+      )}
       {turns.length === 0 && !initialQuestion && (
         <div className="chat-starters" role="group" aria-label="Suggested questions">
           <div>

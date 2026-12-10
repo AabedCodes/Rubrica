@@ -53,6 +53,23 @@ describe("chat panel (A6, C6)", () => {
     expect(reply.closest("li")?.textContent).toContain("your own feedback");
   });
 
+  it("'New chat' clears the thread and starts a new conversation (C6)", async () => {
+    renderApp(`/courses/${COURSE}/chat`);
+    const user = await signIn("student1@example.test");
+    await ask(user, "What topics should I review?");
+    await screen.findByText("Answered by the AI assistant");
+
+    await user.click(screen.getByRole("button", { name: "New chat" }));
+    expect(screen.queryByText("Answered by the AI assistant")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Suggested questions" })).toBeTruthy();
+
+    await ask(user, "Explain indirect prompt injection with an example");
+    const convo = screen.getByRole("list", { name: "Conversation" });
+    await within(convo).findByText("Answered by the AI assistant");
+    expect(within(convo).queryByText("What topics should I review?")).toBeNull();
+  });
+
   it("tells students when agents are paused (C30)", async () => {
     const transport = createMockTransport();
     const api = createApiClient({ transport });
