@@ -38,7 +38,7 @@ describe("app shell (A1)", () => {
     await signIn("student1@example.test");
 
     expect(await screen.findByRole("heading", { name: "Assignments" })).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: "Course" });
+    const nav = await screen.findByRole("navigation", { name: "Course" });
     expect(within(nav).getByRole("link", { name: "My grades" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Ask the assistant" })).toBeNull();
     expect(screen.getByRole("button", { name: "Ask AI" })).toBeTruthy();
@@ -76,15 +76,18 @@ describe("app shell (A1)", () => {
     expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
   });
 
-  it("lists the user's courses in the course switcher and navigates on change", async () => {
+  it("lists the user's courses in the sidebar and opens the course's own navigation", async () => {
     renderApp("/");
     const user = await signIn("student1@example.test");
 
-    const select = await screen.findByLabelText("Course");
-    await screen.findByRole("option", { name: /SEC-202/ });
-    await user.selectOptions(select, MOCK_COURSES[1]!.id);
+    const workspace = screen.getByRole("navigation", { name: "Workspace" });
+    expect(within(workspace).queryByRole("navigation", { name: "Course" })).toBeNull();
+    await user.click(await within(workspace).findByRole("link", { name: /SEC-202/ }));
     expect(await screen.findByRole("heading", { name: "Course overview" })).toBeTruthy();
-    expect((select as HTMLSelectElement).value).toBe(MOCK_COURSES[1]!.id);
+    expect(within(workspace).getByRole("link", { name: /SEC-202/ }).getAttribute("aria-current")).toBe("page");
+    expect(within(workspace).getByRole("navigation", { name: "Course" })).toBeTruthy();
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByText(MOCK_COURSES[1]!.code).getAttribute("aria-current")).toBe("page");
   });
 
   it("signs out", async () => {

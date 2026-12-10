@@ -52,6 +52,14 @@ function PaperclipIcon() {
   );
 }
 
+function ComposeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8 8.5 15.5l.7-3.5z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function sizeLabel(a: ChatAttachment): string {
   return `${a.characters.toLocaleString()} characters${a.truncated ? ", only the first part is used" : ""}`;
 }
@@ -113,13 +121,19 @@ export function ChatPanel({ courseId, initialQuestion = "", variant = "page" }: 
     composer.current?.focus();
   };
   const hasChat = turns.length > 0 || files.length > 0;
+  const asked = turns.filter((t) => t.from === "student").length;
 
   return (
     <div className={`chat-frame chat-${variant}`}>
       {hasChat && (
         <div className="chat-toolbar">
-          <button type="button" className="chat-new" disabled={busy || reading !== null} onClick={startNewChat}>
-            New chat
+          <p className="chat-toolbar-meta">
+            <span className="chat-toolbar-dot" aria-hidden="true" />
+            {asked === 0 ? "New conversation" : `${asked} question${asked === 1 ? "" : "s"} in this conversation`}
+          </p>
+          <button type="button" className="chat-new" disabled={busy || reading !== null} onClick={startNewChat} title="Clear this conversation and start over">
+            <ComposeIcon />
+            <span>New chat</span>
           </button>
         </div>
       )}

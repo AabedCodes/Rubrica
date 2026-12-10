@@ -92,10 +92,6 @@ export function HomePage() {
       <header className="dashboard-head">
         <h1>{catalog ? "Your courses" : `Hello, ${auth.me.display_name}`}</h1>
       </header>
-      <nav aria-label="Dashboard views" className="workspace-tabs">
-        <Link to="/" aria-current={!catalog ? "page" : undefined}>Overview</Link>
-        <Link to="/?view=courses" aria-current={catalog ? "page" : undefined}>Course directory</Link>
-      </nav>
       {state.status === "loading" && <p className="muted" role="status">Loading courses…</p>}
       {state.status === "error" && <div className="panel"><ErrorNotice error={state.error} /><button type="button" onClick={reload}>Retry courses</button></div>}
       {state.status === "ok" && !course && <p>You are not enrolled in any course.</p>}
@@ -114,7 +110,7 @@ export function HomePage() {
             </section>
           )}
           <section className="dashboard-courses" aria-label="Enrolled courses">
-            <div className="panel-heading"><h2>Your courses</h2>{course && <Link to="/?view=courses">Browse</Link>}</div>
+            <div className="panel-heading"><h2>Your courses</h2></div>
             <CourseCards courses={courses} />
           </section>
         </div>
@@ -147,7 +143,7 @@ export function CourseOverviewPage() {
           </section>
         </div>
       )}
-      {state.status === "ok" && !course && <p className="muted">This course is unavailable. Choose one of your courses above.</p>}
+      {state.status === "ok" && !course && <p className="muted">This course is unavailable. Choose one of your courses from the menu.</p>}
       {state.status === "loading" && <p className="muted" role="status">Loading course…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
     </section>

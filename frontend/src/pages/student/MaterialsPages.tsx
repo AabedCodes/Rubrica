@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
@@ -195,20 +195,61 @@ export function MaterialPage() {
   );
 }
 
+function ToolbarIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+const ENTER_FULL = "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5";
+const EXIT_FULL = "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5";
+const NEW_TAB = "M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4";
+const DOWNLOAD = "M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14";
+
 /**
  * The uploaded PDF in the browser's own viewer, like an LMS. Same origin, so the session
  * cookie goes with the request; the API decides who may open it (C29, migration 0019).
+ * Full screen covers the whole viewer (toolbar included), so the way out stays on screen;
+ * Esc also leaves it.
  */
 export function PdfViewer({ id, title }: { id: string; title: string }) {
   const url = materialFileUrl(id);
+  const viewer = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled;
+
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === viewer.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  const toggle = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void viewer.current?.requestFullscreen().catch(() => undefined);
+  };
+
   return (
-    <div className="pdf-viewer">
+    <div className="pdf-viewer" ref={viewer} data-fullscreen={fullscreen ? "" : undefined}>
+      <div className="pdf-toolbar">
+        <span className="pdf-title">{title}</span>
+        <a className="pdf-tool" href={url} target="_blank" rel="noopener noreferrer">
+          <ToolbarIcon d={NEW_TAB} />
+          <span>Open in a new tab</span>
+        </a>
+        <a className="pdf-tool" href={url} download={`${title}.pdf`}>
+          <ToolbarIcon d={DOWNLOAD} />
+          <span>Download</span>
+        </a>
+        {canFullscreen && (
+          <button type="button" className="pdf-tool pdf-fullscreen" aria-pressed={fullscreen} onClick={toggle}>
+            <ToolbarIcon d={fullscreen ? EXIT_FULL : ENTER_FULL} />
+            <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+          </button>
+        )}
+      </div>
       <iframe className="pdf-frame" src={url} title={`PDF: ${title}`} />
-      <p className="pdf-actions">
-        <a href={url} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
-        {" · "}
-        <a href={url} download={`${title}.pdf`}>Download</a>
-      </p>
     </div>
   );
 }

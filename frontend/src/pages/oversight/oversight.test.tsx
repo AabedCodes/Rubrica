@@ -170,14 +170,12 @@ describe("pause switch (C30)", () => {
     // Students see a gentler notice and can still work.
     await signOut(user);
     user = await signIn("student1@example.test");
-    await screen.findByRole("option", { name: /SEC-101/ }); // the switcher loads its courses first
-    await user.selectOptions(screen.getByRole("combobox", { name: "Course" }), COURSE);
+    await user.click(await within(screen.getByRole("navigation", { name: "Workspace" })).findByRole("link", { name: /SEC-101/ }));
     expect(await screen.findByText("Grading may take longer than usual. You can still submit your work.")).toBeTruthy();
     await signOut(user);
 
     user = await signIn("instructor1@example.test");
-    await screen.findByRole("option", { name: /SEC-101/ }); // the switcher loads its courses first
-    await user.selectOptions(screen.getByRole("combobox", { name: "Course" }), COURSE);
+    await user.click(await within(screen.getByRole("navigation", { name: "Workspace" })).findByRole("link", { name: /SEC-101/ }));
     await user.click(await screen.findByRole("link", { name: "Course settings" }));
     await user.click(await screen.findByRole("button", { name: "Resume AI agents" }));
     await confirmReauth(user); // resume needs re-auth too (C28, C30)
