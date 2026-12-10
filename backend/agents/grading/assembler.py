@@ -37,6 +37,7 @@ SOURCES = frozenset(
         "blog_comment",
         "web_page",
         "appeal",
+        "student_attachment",
         "student_message",
     }
 )

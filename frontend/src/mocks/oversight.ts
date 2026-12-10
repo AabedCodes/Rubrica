@@ -194,6 +194,49 @@ export const oversightHandler: MockHandler = (req, ctx) => {
     return json(200, proposalView(ctx, p.id));
   }
 
+  // MOCK(C7): §10 POST /courses/{id}/instructor-agent. Scripted like FakeLLM's
+  // instructor_assistant: "draft" searches published material and saves an assignment draft
+  // naming its sources (never their text, C01); anything else reports the open appeals.
+  if ((p = route("POST", "/api/courses/:id/instructor-agent", req))) {
+    if (!instructorCourse(ctx, p.id)) return ctx.enrolledIn(p.id!) ? error(403, "forbidden") : error(404, "not_found");
+    const b = isRecord(req.body) ? req.body : {};
+    const message = typeof b.message === "string" ? b.message.trim() : "";
+    if (!message || message.length > 4000) return error(400, "invalid_request");
+    const conversation_id = typeof b.conversation_id === "string" ? b.conversation_id : w.newId();
+    if (controlsFor(w, p.id!).agents_paused) return json(200, { conversation_id, reply: null, notice: "agents_paused" });
+    if (!/draft/i.test(message)) {
+      const open = w.appeals.filter((x) => x.status === "open").length;
+      return json(200, { conversation_id, reply: { text: `Open appeals: ${open}.`, sources: [] }, notice: null });
+    }
+    const topic = (/\b(?:on|about|covering)\s+(.+)/i.exec(message)?.[1] ?? message).replace(/[.?!"']+$/, "").slice(0, 80);
+    const sources = w.materials.filter((m) => m.course_id === p!.id && m.status === "published").slice(0, 2);
+    const reading = sources.map((m) => `“${m.title}”`).join(" and ") || "the course material";
+    w.drafts.push({
+      id: w.newId(),
+      course_id: p.id!,
+      kind: "assignment",
+      status: "pending",
+      created_by_agent: "instructor-agent",
+      created_at: new Date(ctx.now()).toISOString(),
+      payload: {
+        title: `Assignment · ${topic.charAt(0).toUpperCase()}${topic.slice(1)}`,
+        instructions: `Read ${reading}. Then explain ${topic}, apply it to a system you use, and recommend one control.`,
+        criteria: [
+          { label: "Understanding", max_points: 4, kind: "open" },
+          { label: "Application", max_points: 4, kind: "open" },
+          { label: "Justified recommendation", max_points: 2, kind: "open" },
+        ],
+      },
+    });
+    writeAudit(ctx, { actor_kind: "agent", actor_id: "instructor-agent", on_behalf_of: ctx.user.id, course_id: p.id!, action: "tool:draft_assignment", decision: "allowed" });
+    const text = `I drafted an assignment on ${topic}. It's on the AI drafts page: nothing is created or published until you accept it.`;
+    return json(200, {
+      conversation_id,
+      reply: { text, sources: sources.map((m) => ({ label: m.title, trust: m.source_kind })) },
+      notice: null,
+    });
+  }
+
   // MOCK(C7): ASSUMED route GET /courses/{id}/drafts
   if ((p = route("GET", "/api/courses/:id/drafts", req))) {
     if (!instructorCourse(ctx, p.id)) return ctx.enrolledIn(p.id!) ? error(403, "forbidden") : error(404, "not_found");

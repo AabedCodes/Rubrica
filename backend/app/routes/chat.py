@@ -4,16 +4,20 @@ The agent only proposes text. This route decides what the student sees: a reply 
 answer-key text is replaced by a notice, whatever the model intended.
 """
 
+from hashlib import sha256
 from typing import Annotated, Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
+from pydantic import Field
 from sqlalchemy import and_, insert, select, text
 
-from backend.app import agent_turns
+from backend.app import agent_turns, chat_files
 from backend.app.agent_turns import TurnRequest
 from backend.app.errors import ApiError
 from backend.app.security import ROLE, Member, require_course_member
+from backend.app.uploads import read_attachment
 from backend.common import audit
 from backend.db.models import Assignment, ChatTranscript, Submission
 from backend.db.session import session
@@ -49,12 +53,51 @@ def _assignments(db, member: Member) -> list[dict[str, Any]]:
     ]
 
 
+class ChatRequest(TurnRequest):
+    attachment_ids: Annotated[list[UUID], Field(max_length=chat_files.MAX_PER_TURN)] = []
+
+
+def _attach(member: Member, kind: str, content: bytes, name: str) -> dict[str, Any]:
+    attachment = chat_files.make(name, chat_files.extract(kind, content))
+    chat_files.store.add((member.user.id, member.course_id), attachment)
+    with session(ROLE, member.context()) as db:
+        audit.append(
+            db,
+            actor_kind="user",
+            actor_id=str(member.user.id),
+            on_behalf_of=member.user.id,
+            course_id=member.course_id,
+            action="chat_attachment",
+            decision="allowed",
+            args={
+                "sha256": sha256(content).hexdigest(),
+                "bytes": len(content),
+                "content_type": kind,
+                "hidden_characters": attachment.hidden_characters,
+            },
+        )
+    return attachment.summary()
+
+
+@router.post("/courses/{course_id}/chat/attachments", status_code=201)
+async def attach(
+    request: Request, member: Annotated[Member, Depends(require_course_member)]
+) -> dict[str, Any]:
+    """Read one file for the chat: PDF, text or Markdown (C01, T-03). Kept 30 minutes in
+    memory, never stored; the reply only says how long it is and how much is hidden."""
+    if member.role != "student":
+        raise ApiError("forbidden")
+    async with read_attachment(request, member.user, chat_files.MAX_BYTES) as (kind, data, name):
+        return await run_in_threadpool(_attach, member, kind, data, name)
+
+
 @router.post("/courses/{course_id}/chat")
 def chat(
-    body: TurnRequest, member: Annotated[Member, Depends(require_course_member)]
+    body: ChatRequest, member: Annotated[Member, Depends(require_course_member)]
 ) -> dict[str, Any]:
     if member.role != "student":
         raise ApiError("forbidden")
+    attached = chat_files.store.get((member.user.id, member.course_id), body.attachment_ids)
     agent_turns.check_rate(member, ACTOR)
     conversation_id = body.conversation_id or uuid4()
     key = (ACTOR, member.user.id, member.course_id, conversation_id)
@@ -66,7 +109,10 @@ def chat(
         if agent_turns.paused(db, member.course_id):
             return answer(None, "agents_paused")
         assignments = _assignments(db, member)
-    result = agent_turns.ask(ACTOR, "student_delegate", member, body.message, key, assignments)
+    files = [{"name": a.name, "text": a.text} for a in attached]
+    result = agent_turns.ask(
+        ACTOR, "student_delegate", member, body.message, key, assignments, files
+    )
 
     if result["outcome"] == "budget":
         return answer({"text": agent_turns.BUDGET_REPLY, "sources": []})
@@ -95,7 +141,11 @@ def chat(
                     student_id=member.user.id,
                     course_id=member.course_id,
                     messages=[
-                        {"role": "student", "text": body.message},
+                        {
+                            "role": "student",
+                            "text": body.message,
+                            "attachments": [a.name for a in attached],
+                        },
                         {"role": "assistant", "text": reply, "blocked": blocked},
                     ],
                 )

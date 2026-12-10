@@ -27,8 +27,10 @@ import type {
   AppealRequest,
   BlogComment,
   BlogPost,
+  ChatAttachment,
   ChatRequest,
   ChatResponse,
+  LibraryItem,
   Material,
   MaterialText,
 } from "./types/student";
@@ -76,6 +78,9 @@ export function oversightRoutes(api: ApiClient) {
     proposal: (id: string) => api.get<GradeChangeProposal>(`/grade-change-proposals/${enc(id)}`),
     /** Re-auth (C28). */
     decide: (id: string, body: DecideRequest) => api.post<GradeChangeProposal>(`/grade-change-proposals/${enc(id)}/decide`, body),
+    /** §10 POST /courses/{id}/instructor-agent (C7): it only drafts and proposes. */
+    askAssistant: (courseId: string, message: string, conversationId: string | null) =>
+      api.post<ChatResponse>(`/courses/${enc(courseId)}/instructor-agent`, { message, conversation_id: conversationId }),
     /** ASSUMED route. */
     drafts: (courseId: string) => api.get<Draft[]>(`/courses/${enc(courseId)}/drafts`),
     draft: (id: string) => api.get<Draft>(`/drafts/${enc(id)}`),
@@ -95,10 +100,16 @@ export function oversightRoutes(api: ApiClient) {
   };
 }
 
+/** The uploaded PDF, for an <iframe> or a link: same origin, so the session cookie goes with it. */
+export function materialFileUrl(id: string): string {
+  return `/api/materials/${enc(id)}/file`;
+}
+
 /** A6: chat, appeals, blog and materials. */
 export function studentRoutes(api: ApiClient) {
   return {
     chat: (courseId: string, body: ChatRequest) => api.post<ChatResponse>(`/courses/${enc(courseId)}/chat`, body),
+    attachToChat: (courseId: string, form: FormData) => api.postForm<ChatAttachment>(`/courses/${enc(courseId)}/chat/attachments`, form),
     /** ASSUMED route. */
     openAppeal: (submissionId: string, body: AppealRequest) => api.post<{ appeal_id: string }>(`/submissions/${enc(submissionId)}/appeals`, body),
     blogPosts: (courseId: string) => api.get<BlogPost[]>(`/courses/${enc(courseId)}/blog/posts`),
@@ -107,6 +118,8 @@ export function studentRoutes(api: ApiClient) {
     deletePost: (postId: string) => api.delete<void>(`/posts/${enc(postId)}`),
     deleteComment: (commentId: string) => api.delete<void>(`/comments/${enc(commentId)}`),
     /** ASSUMED route. */
+    /** Members; students see published material only (migration 0019). */
+    library: (courseId: string) => api.get<LibraryItem[]>(`/courses/${enc(courseId)}/library`),
     materials: (courseId: string) => api.get<Material[]>(`/courses/${enc(courseId)}/materials`),
     uploadMaterial: (courseId: string, form: FormData) => api.postForm<Material>(`/courses/${enc(courseId)}/materials`, form),
     /** ASSUMED route. */

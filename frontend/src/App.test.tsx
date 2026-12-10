@@ -40,8 +40,10 @@ describe("app shell (A1)", () => {
     expect(await screen.findByRole("heading", { name: "Assignments" })).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "Course" });
     expect(within(nav).getByRole("link", { name: "My grades" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "Ask the assistant" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ask AI" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).toBeNull();
-    expect(within(nav).queryByRole("link", { name: "Materials" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Materials" })).toBeTruthy(); // published only (0019)
   });
 
   it("shows a student 'Not available' for an instructor-only screen", async () => {
@@ -60,6 +62,7 @@ describe("app shell (A1)", () => {
     const nav = await screen.findByRole("navigation", { name: "Course" });
     expect(within(nav).getByRole("link", { name: "Audit log" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "My grades" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
   });
 
   it("shows an error for a wrong password and clears the password field", async () => {

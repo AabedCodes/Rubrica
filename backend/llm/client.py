@@ -168,18 +168,24 @@ def get_client(
     audit: Audit | None = None,
     minimiser: Minimiser | None = None,
 ) -> GuardedClient:
-    """Build the client for LLM_PROVIDER (default "fake"), always wrapped in GuardedClient.
+    """Build the client for LLM_PROVIDER ("fake", the default, or "anthropic"), always wrapped
+    in GuardedClient.
 
     Hooks not passed in fall back to the stand-ins in backend.llm.guards. The agents pass their
     own pause checks and audit; E9 adds the real budget.
     """
     provider = os.environ.get("LLM_PROVIDER", "fake").strip().lower()
-    if provider != "fake":
-        raise UnknownProvider("no adapter for this LLM_PROVIDER yet (C10)")
+    inner: LLMClient
+    if provider == "anthropic":
+        from backend.llm.providers.anthropic import AnthropicLLM
 
-    from backend.llm import fake
+        inner = AnthropicLLM()
+    elif provider == "fake":
+        from backend.llm import fake
 
-    inner = fake.installed() or fake.FakeLLM(os.environ.get("LLM_FAKE_SCRIPT", "default"))
+        inner = fake.installed() or fake.FakeLLM(os.environ.get("LLM_FAKE_SCRIPT", "default"))
+    else:
+        raise UnknownProvider("no adapter for this LLM_PROVIDER (C10)")
     return GuardedClient(
         inner,
         controls=controls or InMemoryControls(),

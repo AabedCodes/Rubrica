@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { contentRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
 import { formatDate } from "../../rubric";
@@ -16,42 +17,42 @@ export function AssignmentListPage() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Assignments</h1>
-        {isInstructor && (
-          <Link className="button-link" to={`${base}/new`}>
-            New assignment
-          </Link>
-        )}
-      </div>
+      <ModuleHeader
+        title="Assignments"
+        action={isInstructor ? <Link className="button-link primary-link" to={`${base}/new`}>New assignment</Link> : undefined}
+      />
       {state.status === "loading" && <p className="muted">Loading…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
-      {state.status === "ok" && state.data.length === 0 && <p>No assignments yet.</p>}
+      {state.status === "ok" && state.data.length === 0 && <p className="module-empty">No assignments yet.</p>}
       {state.status === "ok" && state.data.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Title</th>
-              {isInstructor && <th>Status</th>}
-              <th>Due</th>
-              {isInstructor && <th>Grading</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {state.data.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  <Link to={`${base}/${encodeURIComponent(a.id)}`}>{a.title}</Link>
-                </td>
-                {isInstructor && <td>{a.status === "published" ? "Published" : "Draft"}</td>}
-                <td>{formatDate(a.due_at)}</td>
-                {isInstructor && (
-                  <td>{a.status === "published" ? <Link to={`${base}/${encodeURIComponent(a.id)}/review`}>Review grades</Link> : "—"}</td>
-                )}
+        <ModuleTable label="Course assignments">
+          <table className={isInstructor ? "table" : "table assignment-table-student"}>
+            <thead>
+              <tr>
+                <th>Title</th>
+                {isInstructor && <th>Status</th>}
+                <th>Due</th>
+                {isInstructor && <th>Grading</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.data.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <Link className="assignment-title-link" to={`${base}/${encodeURIComponent(a.id)}`}>
+                      <span className="work-mark" aria-hidden="true" />{a.title}
+                    </Link>
+                  </td>
+                  {isInstructor && <td><span className={`badge${a.status === "published" ? " badge-ok" : ""}`}>{a.status === "published" ? "Published" : "Draft"}</span></td>}
+                  <td>{formatDate(a.due_at)}</td>
+                  {isInstructor && (
+                    <td>{a.status === "published" ? <Link className="work-review" to={`${base}/${encodeURIComponent(a.id)}/review`}>Review grades</Link> : "—"}</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ModuleTable>
       )}
     </section>
   );

@@ -9,6 +9,21 @@ import type { PersonRef } from "./oversight";
 export interface ChatRequest {
   message: string;
   conversation_id: string | null;
+  /** Files attached to this conversation (at most 3); sent again with every message. */
+  attachment_ids?: string[];
+}
+
+/**
+ * §10 POST /courses/{id}/chat/attachments (multipart: file). The server keeps the file's
+ * text for 30 minutes and gives it to the assistant as untrusted content (C01, T-03).
+ * `hidden_characters` counts zero-width and direction characters: hidden text.
+ */
+export interface ChatAttachment {
+  attachment_id: string;
+  name: string;
+  characters: number;
+  truncated: boolean;
+  hidden_characters: number;
 }
 
 /** Where a reply's information came from, with its trust label (C01, C24). */
@@ -63,6 +78,17 @@ export interface Material {
   status: "pending" | "published";
   parse_status: "queued" | "parsed" | "failed";
   uploaded_at: string;
+}
+
+/** GET /courses/{id}/library (migration 0019): what a member may open; students see published only. */
+export interface LibraryItem {
+  id: string;
+  title: string;
+  source_kind: "instructor" | "third_party";
+  status: "pending" | "published";
+  uploaded_at: string;
+  /** False for material that exists only as text (the seeded fixtures). */
+  has_file: boolean;
 }
 
 /** ASSUMED route GET /materials/{id}/extracted-text: what ingestion will index (C04). */

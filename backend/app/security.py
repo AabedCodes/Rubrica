@@ -12,6 +12,7 @@ CSRF needs nothing per route: the middleware checks every state-changing /api re
 
 import hmac
 import logging
+import re
 import secrets
 import traceback
 from collections.abc import Callable
@@ -24,11 +25,12 @@ from fastapi import Depends, Request, Response
 from sqlalchemy import select
 
 from backend.app.errors import ApiError, error_response
-from backend.common import settings
+from backend.common import audit, settings
 from backend.db.models import Enrollment
 from backend.db.session import SessionContext, session
 from backend.identity import sessions
 from backend.identity.sessions import CurrentUser
+from backend.identity.totp import demo_skips_second_factor
 
 log = logging.getLogger("rubrica.web")
 
@@ -36,6 +38,7 @@ ROLE = "rubrica_web"
 SESSION_COOKIE = "rubrica_session"
 PENDING_COOKIE = "rubrica_pending"
 CSRF_COOKIE = "rubrica_csrf"
+_FRAMEABLE = re.compile(r"^/api/materials/[0-9a-fA-F-]{36}/file$")
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 HEADERS = {
     "Content-Security-Policy": (
@@ -109,6 +112,9 @@ async def security_middleware(request: Request, call_next) -> Response:
         response = error_response("internal")
     for name, value in HEADERS.items():
         response.headers[name] = value
+    if _FRAMEABLE.match(request.url.path) and response.status_code == 200:
+        # The material viewer embeds this PDF; only our own pages may frame it.
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
     if is_api:
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -191,5 +197,18 @@ def require_reauth(user: SignedIn) -> CurrentUser:
     if user.role != "instructor":
         raise ApiError("forbidden")
     if not user.reauth_fresh:
-        raise ApiError("reauth_required")
+        if not demo_skips_second_factor():
+            raise ApiError("reauth_required")
+        # Local demo switch: mark the session as re-authenticated, so the release service's
+        # own freshness check (0010) passes too, and record that no code was checked.
+        with session(ROLE, SessionContext("system")) as db:
+            sessions.mark_reauthenticated(db, user.session_id)
+            audit.append(
+                db,
+                actor_kind="user",
+                actor_id=str(user.id),
+                action="reauth",
+                decision="allowed",
+                reason_code="demo_2fa_skipped",
+            )
     return user

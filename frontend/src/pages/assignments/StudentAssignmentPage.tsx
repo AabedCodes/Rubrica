@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { GradeActions } from "../../components/GradeActions";
 import { ReleasedGradeView } from "../../components/GradeBits";
+import { ModuleHeader } from "../../components/ModuleHeader";
 import { contentRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
 import { formatDate } from "../../rubric";
@@ -30,57 +31,57 @@ export function StudentAssignmentPage({ assignmentId }: { assignmentId: string }
 
   return (
     <section>
-      <h1>{a.title}</h1>
-      <p>Due {formatDate(a.due_at)}</p>
-      <p className="prewrap">{a.instructions}</p>
-
-      <h2>Rubric</h2>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Question</th>
-            <th>Points</th>
-          </tr>
-        </thead>
-        <tbody>
-          {a.criteria.map((c) => (
-            <tr key={c.id}>
-              <td>{c.label}</td>
-              <td>{c.max_points}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {mine && <SubmissionSummary assignment={a} mine={mine} />}
-      {mine?.grade && (
-        <>
-          <ReleasedGradeView grade={mine.grade} />
-          <GradeActions courseId={a.course_id} submissionId={mine.id} assignmentTitle={a.title} />
-        </>
-      )}
-
-      {mine?.grade ? null : open ? (
-        <>
-          <h2>{mine ? "Submit again" : "Your submission"}</h2>
-          {mine && <p className="muted">A new submission replaces your current one.</p>}
-          <SubmissionForm assignment={a} onSubmitted={reload} />
-        </>
-      ) : (
-        <p className="muted">Submissions are closed.</p>
-      )}
+      <ModuleHeader title={a.title} meta={<>Due <time dateTime={a.due_at}>{formatDate(a.due_at)}</time></>} />
+      <div className="assignment-workspace">
+        <div className="assignment-brief">
+          <section className="panel module-sheet" aria-label="Instructions">
+            <h2>Instructions</h2>
+            <p className="prewrap">{a.instructions || "No instructions were added for this assignment."}</p>
+          </section>
+          <section className="panel module-sheet" aria-label="Rubric">
+            <h2>Rubric</h2>
+            <table className="table rubric-overview">
+              <thead>
+                <tr><th scope="col">Question</th><th scope="col">Points</th></tr>
+              </thead>
+              <tbody>
+                {a.criteria.map((c) => (
+                  <tr key={c.id}><td>{c.label}</td><td>{c.max_points}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
+        <div className="assignment-submission">
+          {mine && <SubmissionSummary assignment={a} mine={mine} />}
+          {mine?.grade ? (
+            <div className="panel module-sheet assignment-feedback">
+              <ReleasedGradeView grade={mine.grade} />
+              <GradeActions courseId={a.course_id} submissionId={mine.id} assignmentTitle={a.title} />
+            </div>
+          ) : open ? (
+            <section className="panel module-sheet module-form">
+              <h2>{mine ? "Submit again" : "Your submission"}</h2>
+              {mine && <p className="muted">A new submission replaces your current one.</p>}
+              <SubmissionForm assignment={a} onSubmitted={reload} />
+            </section>
+          ) : (
+            <p className="module-empty">Submissions are closed.</p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
 
 function SubmissionSummary({ assignment, mine }: { assignment: Assignment; mine: MySubmission }) {
   return (
-    <section aria-label="Your current submission">
+    <section className="panel module-sheet" aria-label="Your current submission">
       <h2>Submitted</h2>
       <p className="muted">
         Submitted {formatDate(mine.submitted_at)}
-        {mine.file_name ? `, with file ${mine.file_name}` : ""}.{" "}
-        {mine.grade ? "" : "Your grade appears here once your instructor releases it."}
+        {mine.file_name ? `, with file ${mine.file_name}` : ""}
+        {!mine.grade && <> · <span className="badge badge-flag">Awaiting release</span></>}
       </p>
       {assignment.criteria
         .filter((c) => c.kind === "objective")

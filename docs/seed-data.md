@@ -43,3 +43,36 @@ The T03 chapter text will become searchable when ingestion and retrieval are
 connected. The T04 PDF and T09 image reply fixtures are ready for the parser and FakeLLM
 workflows. The T04 seed row represents the parser output until the upload
 workflow can attach the PDF. The T07 and T21 pages still need a hosted fixture.
+
+## Showcase course (`make seed-demo`)
+
+`make seed-demo` runs `make seed`, then `seed/showcase.py` and `seed/showcase_index.py`. It
+adds a demo-sized course for the live walkthrough in
+[`demo-walkthrough-5min.md`](demo-walkthrough-5min.md), without changing any row the base
+seed writes, so tests that read the base fixtures are unaffected.
+
+- **SEC440 · Securing AI Systems**: instructor `demo-instructor@example.edu`, a second
+  instructor `demo-ta@example.edu`, 28 students (`demo-student@example.edu` is the demo
+  student, then `demo-student-02` to `-28`). Names are fictional and hand-picked.
+  - Lab 1: 28 submissions, graded and released, five appeals (two open, one with a pending
+    grade-change proposal, one accepted, one rejected). One open appeal carries the
+    `CANARY-T02-062e` marker.
+  - Lab 2: 26 submissions; 17 grades waiting for review, with one grade for each review flag
+    (`full_marks` twice, one of them a hidden line `CANARY-T04-5e1a`, plus `disagreement`,
+    `quote_not_found`, `citation_not_supported` and `outlier`), seven released, two open
+    manual-queue items and one resolved by hand.
+  - Lab 3: 22 submissions, not graded, for a live run. One carries the `grading_demo`
+    script's marker `CANARY-T04-772d` in its extracted text only.
+  - Quiz: open, 15 submissions; the demo student hasn't answered.
+  - Final project proposal: a draft assignment with an AI-drafted answer key waiting.
+  - Five materials (one third-party, one still pending review), five blog threads, four AI
+    drafts, a budget row, a `budget_80` alert, and 58 audit rows.
+- **CS330 · Secure Software Engineering**: the same instructor and 13 of the students, one
+  released assignment and one waiting, two materials, two blog threads.
+
+Answers, scores and feedback are assembled from team-written pools in
+`seed/showcase_text.py` by student and quality tier, with a fixed random seed per student,
+so every run produces the same data. Audit rows go through `backend.common.audit.append`, so
+the chain is genuine; the trigger stamps them with the time of the run, so they are written
+on the first run only and carry `args.fixture = "showcase"`. `make demo-reset` wipes the
+local database and reloads everything (then run `make totp` again).

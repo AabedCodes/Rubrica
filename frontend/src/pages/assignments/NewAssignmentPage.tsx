@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader } from "../../components/ModuleHeader";
 import { contentRoutes } from "../../endpoints";
 
 export function NewAssignmentPage() {
@@ -16,9 +17,9 @@ export function NewAssignmentPage() {
 
   return (
     <section>
-      <h1>New assignment</h1>
-      <p className="muted">The assignment starts as a draft. Add the rubric and answer key, then publish it.</p>
+      <ModuleHeader title="New assignment" />
       <form
+        className="panel module-sheet module-form settings-panel"
         onSubmit={(event) => {
           event.preventDefault();
           const dueDate = new Date(due);

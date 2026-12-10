@@ -142,6 +142,36 @@ def test_c28_reauth_is_needed_and_lasts_five_minutes(rubrica_db, monkeypatch):
         assert db.scalar(fresh, {"id": session_id}) is False
 
 
+def test_demo_switch_skips_codes_only_when_set_and_audits_each_skip(rubrica_db, monkeypatch):
+    """DEMO_SKIP_2FA=1 (local demos): no TOTP step and no re-auth prompt, but every skip is
+    an audit row with reason_code demo_2fa_skipped, and the release service agrees (C28)."""
+    router = APIRouter()
+
+    @router.post("/probe", dependencies=[Depends(security.require_reauth)])
+    def probe() -> dict[str, bool]:
+        return {"done": True}
+
+    monkeypatch.setattr(main, "ROUTERS", (*main.ROUTERS, router))
+    monkeypatch.setenv("DEMO_SKIP_2FA", "0")  # anything but "1" leaves C27 and C28 on
+    client = make_client(rubrica_db, "instructor1", sign_in=False)
+    assert client.login("instructor1").json == {"status": "totp_required"}
+
+    monkeypatch.setenv("DEMO_SKIP_2FA", "1")
+    client = make_client(rubrica_db, "instructor1", sign_in=False)
+    assert client.login("instructor1").json == {"status": "ok"}
+    assert client.get("/me").json["role"] == "instructor"
+    assert client.post("/probe").json == {"done": True}
+    session_id = client.cookies["rubrica_session"].partition(".")[0]
+    ctx = SessionContext("instructor", rubrica_db.ids["instructor1"], rubrica_db.ids["course1"])
+    with rubrica_db.as_role("rubrica_release", ctx) as db:
+        assert db.scalar(text("SELECT public.release_session_is_fresh(:id)"), {"id": session_id})
+    with rubrica_db.owner.connect() as conn:
+        skipped = conn.execute(
+            select(AuditEvent.action).where(AuditEvent.reason_code == "demo_2fa_skipped")
+        ).scalars()
+        assert sorted(skipped) == ["login_totp", "reauth"]
+
+
 def test_c29_courses_are_limited_to_enrolments(rubrica_db):
     ids = rubrica_db.ids
     client = make_client(rubrica_db, "alice")

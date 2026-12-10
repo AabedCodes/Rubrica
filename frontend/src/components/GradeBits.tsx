@@ -43,36 +43,27 @@ export function ReleasedGradeView({ grade }: { grade: ReleasedGrade }) {
       <h3>
         Grade: {grade.total} / {grade.max_total}
       </h3>
-      <p className="muted">Released {formatDate(grade.released_at)}. Your instructor approved this grade.</p>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Criterion</th>
-            <th>Score</th>
-            <th>Feedback</th>
-          </tr>
-        </thead>
-        <tbody>
-          {grade.criteria.map((c) => (
-            <tr key={c.criterion_id}>
-              <td>{c.label}</td>
-              <td>
-                {c.score} / {c.max_points}
-              </td>
-              <td>
-                {c.feedback ? (
-                  <>
-                    <span className="label-ai">Written by the AI grader</span>
-                    <SafeMarkdown text={c.feedback} />
-                  </>
-                ) : (
-                  <span className="muted">{c.kind === "objective" ? "Marked automatically" : "No feedback"}</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="muted">Released <time dateTime={grade.released_at}>{formatDate(grade.released_at)}</time></p>
+      <ul className="grade-criteria" aria-label="Rubric results">
+        {grade.criteria.map((c) => (
+          <li key={c.criterion_id}>
+            <div className="grade-criterion">
+              <strong>{c.label}</strong>
+              <span className="grade-score">{c.score} / {c.max_points}</span>
+            </div>
+            <div className="criterion-feedback">
+              {c.feedback ? (
+                <>
+                  <span className="label-ai">Written by the AI grader</span>
+                  <SafeMarkdown text={c.feedback} />
+                </>
+              ) : (
+                <span className="muted">{c.kind === "objective" ? "Marked automatically" : "No feedback"}</span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

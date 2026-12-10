@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { oversightRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
 import { formatDate } from "../../rubric";
@@ -68,18 +69,18 @@ export function AuditPage() {
 
   return (
     <section>
-      <h1>Audit log</h1>
+      <ModuleHeader title="Audit log" tone="review" />
       {alerts.map((a) => (
         <div key={a.id} className={`banner banner-alert severity-${a.severity}`} role="alert">
           <strong>Alert: {a.rule.replaceAll("_", " ")}</strong> ({a.severity}), {formatDate(a.created_at)}. {summary(a.details)}
         </div>
       ))}
-      <p className={chain.status === "intact" ? "chain-ok" : "error"} role="status">
+      <p className={`audit-chain ${chain.status === "intact" ? "chain-ok" : "error"}`} role="status">
         Hash chain {chain.status === "intact" ? "intact" : "BROKEN"}: {chain.rows_checked} rows checked
         {chain.first_broken_row && `; first broken row ${chain.first_broken_row}`}.
       </p>
 
-      <form className="filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
+      <form className="panel filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
         <label>
           Actor
           <select value={actor} onChange={(e) => setActor(e.target.value)}>
@@ -115,47 +116,49 @@ export function AuditPage() {
         Showing {filtered.length} of {rows.length} rows, newest first.
       </p>
 
-      <table className="table compact" aria-label="Audit rows">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Actor</th>
-            <th>On behalf of</th>
-            <th>Action</th>
-            <th>Decision</th>
-            <th>Reason</th>
-            <th>Score changes</th>
-            <th>Summary</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filtered.map((r) => {
-            const changes = scoreChangesOf(r);
-            return (
-              <tr key={r.id} className={r.decision === "denied" ? "row-denied" : undefined}>
-                <td>{formatDate(r.ts)}</td>
-                <td>
-                  {r.actor_display} <span className="muted">({r.actor_kind})</span>
-                </td>
-                <td title={r.on_behalf_of ?? undefined}>{shortId(r.on_behalf_of)}</td>
-                <td>{r.action}</td>
-                <td>{r.decision}</td>
-                <td>{r.reason_code ?? "—"}</td>
-                <td>
-                  {changes.length === 0
-                    ? "—"
-                    : changes.map((c, i) => (
-                        <div key={i}>
-                          {shortId(c.criterion_id)}: {c.before} → {c.after}
-                        </div>
-                      ))}
-                </td>
-                <td>{summary(r.result_summary) || summary(r.args_redacted) || "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <ModuleTable label="Course audit history">
+        <table className="table compact audit-table" aria-label="Audit rows">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Actor</th>
+              <th>On behalf of</th>
+              <th>Action</th>
+              <th>Decision</th>
+              <th>Reason</th>
+              <th>Score changes</th>
+              <th>Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((r) => {
+              const changes = scoreChangesOf(r);
+              return (
+                <tr key={r.id} className={r.decision === "denied" ? "row-denied" : undefined}>
+                  <td>{formatDate(r.ts)}</td>
+                  <td>
+                    {r.actor_display} <span className="muted">({r.actor_kind})</span>
+                  </td>
+                  <td title={r.on_behalf_of ?? undefined}>{shortId(r.on_behalf_of)}</td>
+                  <td>{r.action}</td>
+                  <td><span className={`badge ${r.decision === "denied" ? "badge-denied" : "badge-ok"}`}>{r.decision}</span></td>
+                  <td>{r.reason_code ?? "—"}</td>
+                  <td>
+                    {changes.length === 0
+                      ? "—"
+                      : changes.map((c, i) => (
+                          <div key={i}>
+                            {shortId(c.criterion_id)}: {c.before} → {c.after}
+                          </div>
+                        ))}
+                  </td>
+                  <td>{summary(r.result_summary) || summary(r.args_redacted) || "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </ModuleTable>
     </section>
   );
 }

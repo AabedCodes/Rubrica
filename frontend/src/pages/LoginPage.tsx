@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import { AuthLayout } from "../components/AuthLayout";
 
 export function loginErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -29,8 +30,7 @@ export function LoginPage() {
   if (state.status === "signed_in") return <Navigate to={next} replace />;
 
   return (
-    <div className="auth-page">
-      <h1>Sign in to Rubrica</h1>
+    <AuthLayout title="Sign in to Rubrica" intro>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -68,9 +68,9 @@ export function LoginPage() {
           </p>
         )}
         <button type="submit" disabled={busy}>
-          Sign in
+          {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

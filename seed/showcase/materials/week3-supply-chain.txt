@@ -1,0 +1,15 @@
+Week 3 · Software supply chain for ML systems
+
+An agent stack depends on far more code than the team writes: web frameworks, database drivers, tokenisers, embedding models, container base images and the model provider's SDK. Each one is a way in. This week we treat dependencies as part of the attack surface and practise the routine that keeps them visible.
+
+Inventory first. A software bill of materials (SBOM) lists every package and version that ships. An AI bill of materials (AI-BOM) adds models, datasets and prompts: the embedding model and its exact revision, the hosted model identifiers, and the prompt files with their hashes. You cannot answer "are we affected?" about something you never listed.
+
+Pin everything. Lockfiles pin Python and JavaScript packages. Container images are pinned by digest, not by tag, because a tag can be moved. CI actions are pinned to full commit hashes. Model weights are pinned by revision.
+
+Admit new dependencies deliberately. Before adding a package, check its age, maintainer count, release history and known advisories. New, single-maintainer packages with install scripts deserve a closer look. Typo-squatted names are common; never install a package whose name you are not sure of.
+
+Scan continuously. Run a vulnerability scanner over lockfiles and images on every pull request, and a secret scanner over every commit. Treat a new critical advisory like a failing test: the build stays red until a fix or a documented exception lands.
+
+Practise the drill. When an advisory appears, answer three questions within the hour: do we ship the component, which services include it, and is the vulnerable code reachable? Record the answer, the fix and the clean re-scan in a remediation log.
+
+Lab 3 gives you an SBOM and scan output from a small agent stack. Write up the findings, rank them, and propose a remediation plan with owners.

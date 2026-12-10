@@ -65,4 +65,23 @@ Even with no alert firing, a misbehaving agent is boxed in by the deployment (se
 
 ## 6.5 Runbook
 
-[`docs/runbook.md`](../runbook.md), one page: detect, triage, contain, recover, communicate, after the incident. `TODO(E)`: a timed run of it.
+[`docs/runbook.md`](../runbook.md), one page: detect, triage, contain, recover, communicate, after the incident.
+
+**Timed run, 9 Dec.** A fresh copy of the stack with demo data and the scripted model. Claude Code ran the commands at E's request, with the kill switch used in the middle of a live 12-submission grading run. Times are from the start of that run.
+
+| Time | Step | Result |
+|---|---|---|
+| 1.1 s | Detect | simulated: someone reports a misbehaving grader |
+| 1.6 s | Triage | audit view and audit query answered |
+| 3.1 s | Contain: kill switch on | 1 agent token revoked |
+| 5.5 s | The run stops | next model call refused (`E_PAUSED`); all 12 submissions in the manual queue, no grades stored |
+| 6.6 s | Try a new run | all 7 waiting submissions went to the manual queue instead of the AI |
+| 7.7 s | Stop the agent containers | the web app stayed up |
+| 7.8 s | Check the audit chain | intact |
+| 22.8 s | Restart the containers | all healthy; the kill switch was still on |
+| 25.4 s | Kill switch off | agents allowed again |
+| 33.5 s | New grading run | 3 of 3 submissions processed |
+
+These are machine times. A person also has to notice, decide and type, so the runbook's 10 minutes for triage isn't tested. Pausing one course, rotating keys and sending messages weren't part of this run.
+
+The run found two mistakes in the runbook, both fixed: the audit query sorted by a random ID, so it didn't show the newest rows; and the audit-chain script can't reach the database from a laptop.

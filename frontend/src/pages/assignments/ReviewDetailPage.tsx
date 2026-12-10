@@ -5,6 +5,7 @@ import { ErrorNotice } from "../../components/ErrorNotice";
 import { ExtractedTextView } from "../../components/ExtractedTextView";
 import { FLAG_EXPLANATIONS, FLAG_LABELS } from "../../components/GradeBits";
 import { MarkedText } from "../../components/MarkedText";
+import { ModuleHeader } from "../../components/ModuleHeader";
 import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { gradingRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -85,12 +86,11 @@ function ReviewDetail({ detail, text, onApproved }: { detail: ProposedGradeDetai
 
   return (
     <>
-      <div className="page-head">
-        <h1>
-          {detail.student.display_name}: {detail.assignment_title}
-        </h1>
-        <span className={`badge ${detail.status === "released" ? "badge-ok" : ""}`}>{detail.status}</span>
-      </div>
+      <ModuleHeader
+        title={`${detail.student.display_name}: ${detail.assignment_title}`}
+        tone="review"
+        action={<span className="module-status">{detail.status}</span>}
+      />
 
       {detail.flags.length > 0 && (
         <section aria-label="Flags" className="flags-box">

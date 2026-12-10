@@ -102,11 +102,13 @@ def run_agent_turn(
     guard: Callable[[dict[str, Tool]], dict[str, Tool]],
     limits: Limits,
     transport_factory: TransportFactory | None = None,
+    attached: str = "",
 ) -> dict:
     """{outcome, text, sources, model_calls}. outcome: answered | limit | paused |
     tool_list_changed | error.
 
     The prompt is prompts/<role>.md. `guard` replaces tools with the agent's wrapped versions.
+    `attached` is appended to the user's message: already-wrapped untrusted blocks (C01).
     """
     prompt, version = load_prompt(role)
     ctx = AgentContext(
@@ -132,7 +134,7 @@ def run_agent_turn(
             system=f"{prompt}\nAssignments:\n{json.dumps(assignments)}\n",
             messages=[
                 *(m.model_dump() for m in turn.history),
-                {"role": "user", "content": turn.message},
+                {"role": "user", "content": turn.message + attached},
             ],
             tools={
                 **guard(loaded),

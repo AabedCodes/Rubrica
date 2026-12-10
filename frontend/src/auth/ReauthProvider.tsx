@@ -49,7 +49,6 @@ function ReauthDialog({ api, onDone }: { api: ApiClient; onDone: (ok: boolean) =
     <div className="modal-backdrop">
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <h2 id={titleId}>Confirm it's you</h2>
-        <p>This action needs a fresh code from your authenticator app.</p>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -71,6 +70,7 @@ function ReauthDialog({ api, onDone }: { api: ApiClient; onDone: (ok: boolean) =
               name="code"
               inputMode="numeric"
               autoComplete="one-time-code"
+              title="Enter six digits"
               pattern="[0-9]{6}"
               maxLength={6}
               required

@@ -11,7 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import insert, select
 
 from backend.agents.chat.agent import Turn, run_turn
-from backend.app import agent_turns, internal
+from backend.app import agent_turns, chat_files, internal
 from backend.db.models import ChatTranscript, Material, MaterialChunk
 from backend.identity import tokens
 from backend.llm import fake
@@ -57,6 +57,7 @@ class Chat:
         monkeypatch.setattr(tools, "_embedder", lambda: lambda _text: VECTOR)
         monkeypatch.setattr(internal, "ask_agent", self._ask)
         monkeypatch.setattr(agent_turns, "memory", agent_turns.Memory())
+        monkeypatch.setattr(chat_files, "store", chat_files.Store())
         mcp.services(monkeypatch, "rubrica_web", "rubrica_mcp")
         self.client = make_client(world, student)
         self.model = ScriptedModel()
@@ -67,15 +68,21 @@ class Chat:
         body = Turn.model_validate(json.loads(json.dumps(turn)))
         return jsonable_encoder(run_turn(body, transport_factory=mcp.asgi_transport))
 
-    def say(self, message: str, *steps, course: str = "course1"):
+    def say(self, message: str, *steps, course: str = "course1", attachments=()):
         """Send one message; the model plays `steps`."""
         self.model = ScriptedModel(*steps)
         self._patch.setattr(fake, "_installed", self.model)
         body = {"message": message, "conversation_id": self.conversation}
+        if attachments:
+            body["attachment_ids"] = list(attachments)
         reply = self.client.post(f"/courses/{self.world.ids[course]}/chat", body)
         if reply.status == 200:
             self.conversation = reply.json["conversation_id"]
         return reply
+
+    def attach(self, name: str, kind: str, content: bytes, course: str = "course1"):
+        form = {"file": (name, kind, content)}
+        return self.client.post(f"/courses/{self.world.ids[course]}/chat/attachments", form=form)
 
     def transcripts(self) -> list[list[dict]]:
         with self.world.owner.connect() as conn:

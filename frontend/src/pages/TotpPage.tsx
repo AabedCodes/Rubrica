@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import { AuthLayout } from "../components/AuthLayout";
 import { safeNext } from "./LoginPage";
 
 /** Instructor second factor at sign-in (C27, 01-interfaces.md §4.1). */
@@ -18,9 +19,7 @@ export function TotpPage() {
   if (state.status !== "totp_required") return <Navigate to="/login" replace />;
 
   return (
-    <div className="auth-page">
-      <h1>Enter your authenticator code</h1>
-      <p>Instructors confirm every sign-in with a code from their authenticator app.</p>
+    <AuthLayout title="Enter your authenticator code">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -39,8 +38,10 @@ export function TotpPage() {
           Authenticator code
           <input
             name="code"
+            className="auth-code"
             inputMode="numeric"
             autoComplete="one-time-code"
+            title="Enter six digits"
             pattern="[0-9]{6}"
             maxLength={6}
             required
@@ -54,9 +55,9 @@ export function TotpPage() {
           </p>
         )}
         <button type="submit" disabled={busy}>
-          Verify
+          {busy ? "Verifying…" : "Verify"}
         </button>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

@@ -33,11 +33,11 @@ CycloneDX for the Python and npm lockfiles and each image, merged with `aibom/ai
 
 ## 4.4 Scan results and remediation log summary
 
-Trivy, OSV-Scanner, `npm audit` and gitleaks run in CI. [`docs/remediation-log.md`](../remediation-log.md) has 13 findings; the spreadsheet version is in [`docs/matrix/`](../matrix/rubrica-matrix.xlsx).
+Trivy, OSV-Scanner, `npm audit` and gitleaks run in CI. [`docs/remediation-log.md`](../remediation-log.md) has 14 findings; the spreadsheet version is in [`docs/matrix/`](../matrix/rubrica-matrix.xlsx).
 
 **Before and after:** mistune 3.1.3 had 8 High findings. Upgrading to 3.3.4 removed them. The Python lockfile went from 12 High to 4 ([before](../remediation/2026-11-29-mistune-before.json), [after](../remediation/2026-11-29-mistune-after.json)); the other 4 were in transformers, and the upgrade to 5.22.0 removed them.
 
-**Accepted until 9 Dec:** PYSEC-2026-139 in torch, which has no fix. It affects `.pt2` files, which we never load. `TODO(E)`: renew or close it, because CI fails once it expires.
+**Closed on 9 Dec:** PYSEC-2026-139 in torch, by upgrading to 2.14.1, which the scanners no longer flag. The affected `.pt2` loader is unchanged upstream, so our real protection is that we never load `.pt2` files. No acceptances remain.
 
 Two findings from our own pipeline:
 

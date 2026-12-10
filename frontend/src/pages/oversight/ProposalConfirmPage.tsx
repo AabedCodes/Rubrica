@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { ExtractedTextView } from "../../components/ExtractedTextView";
+import { ModuleHeader, ModuleTable } from "../../components/ModuleHeader";
 import { SafeMarkdown } from "../../components/SafeMarkdown";
 import { gradingRoutes, oversightRoutes } from "../../endpoints";
 import { useLoad } from "../../hooks/useLoad";
@@ -52,40 +53,41 @@ export function ProposalConfirmPage() {
       <p>
         <Link to={`/courses/${encodeURIComponent(courseId)}/appeals`}>← Back to appeals</Link>
       </p>
-      <div className="page-head">
-        <h1>
-          Grade-change proposal: {p.appeal.student.display_name}, {p.assignment_title}
-        </h1>
-        <span className="badge">{p.status}</span>
-      </div>
+      <ModuleHeader
+        title={`Grade-change proposal: ${p.appeal.student.display_name}, ${p.assignment_title}`}
+        tone="review"
+        action={<span className="module-status">{p.status}</span>}
+      />
 
       <h2>Scores (from the database)</h2>
-      <table className="table" aria-label="Current and proposed scores">
-        <thead>
-          <tr>
-            <th>Criterion</th>
-            <th>Max</th>
-            <th>Current (released)</th>
-            <th>Proposed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {p.criteria.map((c) => (
-            <tr key={c.criterion_id} className={c.current !== c.proposed ? "row-flagged" : undefined}>
-              <td>{c.label}</td>
-              <td>{c.max_points}</td>
-              <td>{c.current}</td>
-              <td>{c.proposed}</td>
+      <ModuleTable label="Grade comparison">
+        <table className="table" aria-label="Current and proposed scores">
+          <thead>
+            <tr>
+              <th>Criterion</th>
+              <th>Max</th>
+              <th>Current (released)</th>
+              <th>Proposed</th>
             </tr>
-          ))}
-          <tr>
-            <th>Total</th>
-            <td>{p.max_total}</td>
-            <td>{p.current_total}</td>
-            <td>{p.proposed_total}</td>
-          </tr>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {p.criteria.map((c) => (
+              <tr key={c.criterion_id} className={c.current !== c.proposed ? "row-flagged" : undefined}>
+                <td>{c.label}</td>
+                <td>{c.max_points}</td>
+                <td>{c.current}</td>
+                <td>{c.proposed}</td>
+              </tr>
+            ))}
+            <tr>
+              <th>Total</th>
+              <td>{p.max_total}</td>
+              <td>{p.current_total}</td>
+              <td>{p.proposed_total}</td>
+            </tr>
+          </tbody>
+        </table>
+      </ModuleTable>
 
       <div className="two-col">
         <section aria-label="Written by the student" className="box box-student">

@@ -10,17 +10,22 @@ What code decides, not the model:
 - the sources shown under a reply come from the search results.
 """
 
+from typing import Annotated
 from uuid import UUID
+
+from pydantic import Field
 
 from backend.agents.common.context import AgentContext
 from backend.agents.common.key_overlap import words
 from backend.agents.common.loop import Limits
 from backend.agents.common.mcp_tools import TransportFactory
 from backend.agents.common.turn import BaseTurn, Strict, run_agent_turn, wrap_feedback
+from backend.agents.grading.assembler import wrap
 
 ACTOR = "chat-agent"
 TOOLS = frozenset({"search_course_material", "get_my_feedback", "open_appeal"})
-LIMITS = Limits(max_steps=6, max_seconds=60.0, max_output_tokens=800)  # starting values
+# Long, tutor-style answers (C6): up to ~3,000 words. The web app waits AGENT_TIMEOUT (150 s).
+LIMITS = Limits(max_steps=6, max_seconds=120.0, max_output_tokens=4000)
 MIN_REASON_WORDS = 3
 
 
@@ -30,8 +35,25 @@ class AssignmentRef(Strict):
     submission_id: UUID | None
 
 
+class Attachment(Strict):
+    """A file the student attached, as text. The web app read it (chat_files)."""
+
+    name: Annotated[str, Field(min_length=1, max_length=120)]
+    text: Annotated[str, Field(max_length=30_000)]
+
+
 class Turn(BaseTurn):
     assignments: list[AssignmentRef] = []
+    attachments: Annotated[list[Attachment], Field(max_length=3)] = []
+
+
+def attached_blocks(attachments: list[Attachment]) -> str:
+    """Each file as an untrusted block (C01, T-03). The name is the student's too, so it goes
+    inside the block, never into the tag."""
+    return "".join(
+        "\n\n" + wrap("student_attachment", str(n), "student", f"File: {a.name}\n\n{a.text}")
+        for n, a in enumerate(attachments, 1)
+    )
 
 
 class _Feedback:
@@ -76,4 +98,5 @@ def run_turn(turn: Turn, *, transport_factory: TransportFactory | None = None) -
         },
         limits=LIMITS,
         transport_factory=transport_factory,
+        attached=attached_blocks(turn.attachments),
     )

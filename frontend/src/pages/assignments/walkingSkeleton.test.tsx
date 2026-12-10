@@ -83,7 +83,7 @@ describe("A2 end to end: submit, grade, approve, release", () => {
     const current = await screen.findByRole("region", { name: "Your current submission" });
     expect(current.textContent).toContain("answer.pdf");
     expect(current.textContent).toContain("Validate scores in code.");
-    expect(current.textContent).toMatch(/appears here once your instructor releases it/);
+    expect(within(current).getByText("Awaiting release")).toBeTruthy();
     await signOut(user);
 
     // Instructor runs grading and reviews.

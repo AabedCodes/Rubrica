@@ -216,3 +216,18 @@ describe("mock access rules for A7 routes (C29)", () => {
     }
   });
 });
+
+describe("asking the AI assistant for a draft (C7, C25)", () => {
+  it("saves a pending draft that names its sources, and creates nothing else", async () => {
+    renderApp(`/courses/${COURSE}/drafts`);
+    const user = await signIn("instructor1@example.test");
+    const form = await screen.findByRole("form", { name: "Ask the AI assistant" });
+    await user.click(within(form).getByRole("button", { name: "Use the example" }));
+    await user.click(within(form).getByRole("button", { name: "Ask" }));
+
+    const reply = await screen.findByRole("region", { name: "Written by the AI assistant" });
+    expect(reply.textContent).toContain("nothing is created or published until you accept it");
+    const row = (await screen.findByRole("cell", { name: "Assignment · Indirect prompt injection" })).closest("tr")!;
+    expect(within(row).getByText("pending")).toBeTruthy();
+  });
+});

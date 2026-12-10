@@ -18,7 +18,7 @@ from backend.app.security import Member
 log = logging.getLogger("rubrica.web")
 
 SECRETS = Path("/run/secrets")
-AGENT_TIMEOUT = 150  # seconds; agents stop starting new steps after 60
+AGENT_TIMEOUT = 150  # seconds; agents stop starting new steps after 60 (chat: 120)
 RELEASE_TIMEOUT = 60
 START_TIMEOUT = 15
 RELEASE_CODES = frozenset({"invalid_request", "not_found", "reauth_required"})

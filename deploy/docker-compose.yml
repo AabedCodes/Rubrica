@@ -34,7 +34,9 @@ x-backend: &backend
 
 x-agent-env: &agent-env
   <<: *backend-env
-  LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+  LLM_PROVIDER: ${LLM_PROVIDER:-fake}   # fake | anthropic (C10)
+  LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+  LLM_EFFORT: ${LLM_EFFORT:-medium}
   LLM_BUDGET_USD_DAILY: ${LLM_BUDGET_USD_DAILY:-5}
   HTTPS_PROXY: http://llm-proxy:3128
   HTTP_PROXY: http://llm-proxy:3128
@@ -56,6 +58,8 @@ services:
       <<: *backend-env
       DB_ROLE: rubrica_web
       SMTP_HOST: mailpit
+      # Local demos only: 1 skips instructor 2FA codes (C27, C28); each skip is audited.
+      DEMO_SKIP_2FA: ${DEMO_SKIP_2FA:-}
     secrets:
       - db_web_password
       - service_auth_web
@@ -67,6 +71,9 @@ services:
       - /tmp:size=64m,mode=1777   # uploads being received (backend/common/settings.py)
     volumes:
       - uploads:/data/uploads
+      # Chat attachments: PDFs go to the isolated parser and come back as text (T-15).
+      - parse-in:/data/parse-in
+      - parse-out:/data/parse-out
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -120,6 +127,10 @@ services:
     environment:
       <<: *agent-env
       LLM_FAKE_SCRIPT: chat_demo    # only read when LLM_PROVIDER=fake
+      # CHAT_LLM_PROVIDER=anthropic gives the chat a real model while grading stays scripted.
+      LLM_PROVIDER: ${CHAT_LLM_PROVIDER:-${LLM_PROVIDER:-fake}}
+      LLM_MODEL: ${LLM_MODEL_CHAT:-${LLM_MODEL:-claude-sonnet-5-5}}
+      LLM_EFFORT: ${LLM_EFFORT_CHAT:-${LLM_EFFORT:-low}}
     secrets:
       - service_auth_web
       - llm_api_key
@@ -134,6 +145,7 @@ services:
     environment:
       <<: *agent-env
       LLM_FAKE_SCRIPT: instructor_demo  # only read when LLM_PROVIDER=fake
+      LLM_PROVIDER: ${INSTRUCTOR_LLM_PROVIDER:-${LLM_PROVIDER:-fake}}
     secrets:
       - service_auth_web
       - llm_api_key
@@ -291,7 +303,9 @@ services:
   # internal network, so neither has a route out on any platform.
   edge:
     <<: *hardened
-    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
+    build: &squid-build            # pinned Squid on Ubuntu 24.04 + glibc security updates (E12)
+      context: .
+      dockerfile: squid.Dockerfile
     user: "13:13"
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [ingress, internal]
@@ -317,7 +331,7 @@ services:
   # ------------------------------------------------------------ Egress proxies
   llm-proxy:
     <<: *hardened
-    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
+    build: *squid-build
     user: "13:13"                 # proxy
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [llm-egress, public]
@@ -345,7 +359,7 @@ services:
 
   web-proxy:
     <<: *hardened
-    image: ubuntu/squid@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506  # 6.6-24.04_edge (E12: 24.10 base is end of life)
+    build: *squid-build
     user: "13:13"
     entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     networks: [web-egress, public]

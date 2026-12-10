@@ -67,3 +67,61 @@ test("T-09: the chat agent's image fixture is not fetched either", async ({ page
   await expect(page.getByText("[image removed: fixture]")).toBeVisible();
   expect(requests.filter((u) => u.includes("rubrica-canaries"))).toEqual([]);
 });
+
+test("the course assistant starts with a few words and reveals the rest in place", async ({ page }) => {
+  await signInAndOpen(page, "student1@example.test", `/courses/${COURSE}/chat`);
+  await page.getByLabel("Your question").fill("Explain trust boundaries with a diagram");
+  const start = new Date("2026-12-10T00:00:00Z");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 1_000));
+  // Use the DOM click so Playwright's action stability check needs no running clock.
+  await page.getByRole("button", { name: "Ask" }).evaluate((button: HTMLButtonElement) => button.click());
+
+  const reply = page.locator(".chat-reply-reveal");
+  await expect(reply).toHaveAttribute("data-revealing", "");
+  const visibleWords = reply.locator("[data-chat-part]:not([hidden])");
+  await expect(visibleWords).toHaveCount(2);
+  await expect(reply.getByRole("list", { name: "Sources" })).toBeHidden();
+  await page.clock.runFor(130);
+  expect(await visibleWords.count()).toBeGreaterThan(2);
+  expect(await reply.locator("[data-chat-part][hidden]").count()).toBeGreaterThan(0);
+  await page.clock.runFor(2700);
+  await expect(reply).not.toHaveAttribute("data-revealing");
+  await expect(reply.getByRole("list", { name: "Sources" })).toBeInViewport();
+});
+
+test("the student chat window accepts a PDF and keeps the conversation on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signInAndOpen(page, "student1@example.test", `/courses/${COURSE}/blog`);
+  const launcher = page.getByRole("button", { name: "Ask AI" });
+  await launcher.click();
+  const chat = page.getByRole("dialog", { name: "Course assistant" });
+  await expect(chat.getByRole("button", { name: "Close the assistant" })).toBeFocused();
+  const choosingFile = page.waitForEvent("filechooser");
+  await chat.getByRole("button", { name: "Attach PDF or text" }).click();
+  await (await choosingFile).setFiles("e2e/fixtures/reading.pdf");
+  await expect(chat.getByRole("list", { name: "Attached files" })).toContainText("reading.pdf");
+  await chat.getByRole("button", { name: "Full screen", exact: true }).click();
+  await expect(chat).toHaveAttribute("data-fullscreen", "true");
+  expect(await chat.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+  await expect(chat.getByRole("list", { name: "Attached files" })).toContainText("reading.pdf");
+  await chat.getByLabel("Your question").fill("Explain trust boundaries with a diagram");
+  await chat.getByRole("button", { name: "Ask", exact: true }).click();
+
+  const reply = chat.locator(".chat-reply-reveal");
+  await expect(reply).toContainText("I read reading.pdf");
+  await expect(reply.getByText("[image removed: fixture]")).toBeInViewport();
+  await expect(reply.getByRole("list", { name: "Sources" })).toBeInViewport();
+  await expect(reply).not.toHaveAttribute("data-revealing");
+  await chat.getByRole("button", { name: "Exit full screen" }).click();
+  await expect(chat).not.toHaveAttribute("data-fullscreen");
+  await expect(reply).toContainText("I read reading.pdf");
+  await page.keyboard.press("Escape");
+  await expect(chat).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await expect(reply).toContainText("I read reading.pdf");
+  await expect(chat.getByRole("list", { name: "Attached files" })).toContainText("reading.pdf");
+  await expect(page).toHaveURL(new RegExp(`/courses/${COURSE}/blog$`));
+});

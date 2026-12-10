@@ -1,0 +1,15 @@
+Week 4 · Human oversight and audit
+
+Human approval only works if the human can see what the model saw. This week covers the design of review screens, re-authentication, and the audit trail.
+
+Show the exact text. The reviewer must read the same string the grader read, including text that a PDF viewer hides. Invisible characters are replaced by visible markers such as the code point in brackets, so a reviewer notices a zero-width instruction.
+
+Label every author. Text written by a student, by an instructor and by a model must look different on screen. A model's rationale for a grade change is advice, not evidence; the numbers on the confirmation screen come from the database.
+
+Make approval deliberate. Releasing grades, publishing material, accepting answer keys and deciding appeals each ask for a fresh second factor. Flagged grades are approved one at a time.
+
+Keep a kill switch. An instructor can pause every agent in a course in one step. Running work stops at the next tool call, new runs go to a manual queue, and the pause is recorded with its reason.
+
+Audit everything, redact free text. Every tool call, approval, denial and release writes one row: who acted, on whose behalf, what was allowed or denied and why. Free text longer than a short limit is stored only as its length and hash, so the log never becomes a second copy of student work. Each row includes the hash of the previous row; changing any row breaks the chain from that point on.
+
+Alerts. Some denials are worth waking someone for: a reply blocked because it overlapped the answer key, or a tool list that changed between calls. Budget alerts fire at 80 and 100 percent of the daily limit.

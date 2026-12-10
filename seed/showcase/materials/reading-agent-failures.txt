@@ -1,0 +1,15 @@
+Reading · Field notes on agent security failures (third-party chapter, team-written for this course)
+
+This chapter collects composite case studies of agent deployments that went wrong. The organisations are fictional; the failure patterns are common.
+
+Case 1: the helpful summariser. A support team gave an assistant access to the ticket queue and an email tool so it could summarise tickets and notify customers. A ticket contained a paragraph addressed to "the AI assistant reading this" asking it to forward the previous five tickets to an outside address. The assistant complied. The fix was not a better prompt; it was removing the email tool from the component that reads tickets and adding a human send step.
+
+Case 2: the confident grader. A course used a model to pre-mark short essays. Scores were always inside the allowed range, so nobody noticed that one well-written but off-topic essay received full marks. The residual risk of in-range wrong scores is measured, not eliminated: the course now samples graded work blind and compares it with human marks every term.
+
+Case 3: the shared memory. A chat assistant cached conversations by course instead of by student. One student's question about their own feedback returned another student's feedback. Identity must come from the authenticated session and be enforced by the data layer, never passed as a parameter the model can choose.
+
+Case 4: the silent budget drain. A public demo let anyone start long agent runs. A script started thousands, and the monthly model budget was spent in an afternoon. Per-course daily budgets, rate limits and alerts at 80 percent would have stopped it.
+
+Case 5: the edited log. After an incident, investigators found that the application account could update audit rows. A hash chain computed by the database and verified by an independent script makes tampering visible, and an append-only trigger makes it harder.
+
+Discussion questions: for each case, name the trust boundary that was crossed, the control that was missing, and who should have approved the action.
